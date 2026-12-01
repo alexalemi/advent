@@ -46,7 +46,7 @@
     (map first)
     (reduce * 1)))
 
-(def part-1 (partial top-three <))
+(def part-1 (partial top-three >))
   
 (test (part-1 test-data) 186276)
 
@@ -55,7 +55,7 @@
 ;; ## Part 2
 
 
-(def part-2 (partial top-three >))
+(def part-2 (partial top-three <))
 
 (test (part-2 test-data) 193050)
 
