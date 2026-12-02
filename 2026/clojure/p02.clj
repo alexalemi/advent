@@ -1,4 +1,5 @@
 (ns p02
+  (:refer-clojure :exclude [test])
   (:require [clojure.string :as str]
             [aoc :as aoc]
             [judge :refer [test]]))
@@ -22,22 +23,18 @@
 
 
 (defn step
-  "Return [n new-states] where n are the steps it takes."
+  "Return the steps it takes."
   [waypoint state]
   (loop [n 1 state (states state)]
     (if (= waypoint state) n
       (recur (inc n) (states state)))))
 
+(reduce + (map step "obbvb" (cons \r "obbvb")))
+
 (defn consume [steps]
-  (loop [steps steps total 0 state \r]
-    (if (empty? steps)
-      total
-      (recur (rest steps) 
-             (+ total (step (first steps) state))
-             (first steps)))))
+  (reduce + (map step steps (cons \r steps))))
 
 (test (for [[in] tests] [in (consume in)]) tests)
-
 
 (def ans1 (consume data-string))
 (test ans1 3690)
