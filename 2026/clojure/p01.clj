@@ -5,7 +5,8 @@
   (:refer-clojure :exclude [test])
   (:require
         [clojure.string :as str]
-        [judge :refer [test]]))
+        [judge :refer [test]]
+        [aoc :as aoc]))
 
 (def data-string (str/trim (slurp "../input/01.txt")))
 (def test-string "57
@@ -30,13 +31,8 @@
 43
 76")
 
-(defn process [s]
-  (->> s
-    (str/split-lines)
-    (map parse-long)))
-
-(def data (process data-string))
-(def test-data (process test-string))
+(def data (aoc/nums data-string))
+(def test-data (aoc/nums test-string))
 
 (defn top-three [how s]
   (->> s
