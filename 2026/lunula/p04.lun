@@ -15,38 +15,6 @@ o??v???y
 ;; It's going to be important for us to quit early so that we don't
 ;; have to check all possible strings of the full length
 
-;; Right now I'm thinking we should try to do a search, try all of the
-;; valid sort of combinations of codes.
-
-;; first-result gives the first valid result
-;; (*choose* xs) does every value
-;; (*choose* []) gives up on a branch
-
-
-;; We're going to want the first result of a code that *works* for 
-;; the given barcode
-
-(defn lsome [f stream] (first (lfilter f stream)))
-  
-(defn matches [x y]
-  (or (= x y) (= x "?")))
-
-(defn check [barcode insts]
-  (let [n (count barcode)
-        m (count insts)]
-    ((fn iter [i]
-        (or (= i n)
-            (and (matches (get barcode i) (get insts (mod i m)))
-                 (iter (inc i)))))
-     0)))
-          
-
-(test (check "royroy" "roy") true)
-(test (check "roy" "r") false)
-(test (check "?r" "r") true)
-(test (check "?ro?" "or") true)
-
-
 (defn combine [a b]
   (cond
     (= a "?") b
@@ -56,7 +24,6 @@ o??v???y
 
 (defn merge-code [x y]
   (map combine x y))
-
 
 (defn code-fits? [barcode n]
    (escape 
@@ -99,7 +66,7 @@ b?g??
 (defn part-2 [barcodes]
   (find-length (apply str barcodes)))
 
-(test part-2 test-string-2 16)
+(test (part-2 test-string-2) 16)
 
 (def ans-2 (part-2 data-string))
 (test ans-2 1759)
