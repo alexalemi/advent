@@ -17,6 +17,8 @@ scripts/*/input/
 
 */nim/p??
 */nim/p??.out
+*/lunula/p??
+*/lunula/p??.c
 */clojure/.clerk/
 */clojure/.jolt/
 .mypy_cache
