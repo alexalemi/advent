@@ -26,23 +26,8 @@ o??v???y
 ;; We're going to want the first result of a code that *works* for 
 ;; the given barcode
 
-  
-;; Stream helper
-(defn ncodes [] (iterate (fn [level] (for [prev level c "roygbv"] (str prev c))) [""]))
-
-(defn lcat [s]
-  ((fn go [v i s]
-     (cond (< i (count v)) [(nth v i) (memoize (fn [] (go v (inc i) s)))]
-           (nil? s) nil
-           :else (go (nth s 0) 0 (lrest s))))
-   [] 0 s))
-
-(defn all-codes [] (lrest (lcat (ncodes))))
 (defn lsome [f stream] (first (lfilter f stream)))
-
-
-(mod 5 3)
-
+  
 (defn matches [x y]
   (or (= x y) (= x "?")))
 
@@ -61,26 +46,42 @@ o??v???y
 (test (check "?r" "r") true)
 (test (check "?ro?" "or") true)
 
-(defn find-insts [barcode]
-  (lsome (partial check barcode) (all-codes)))
 
-(test (map find-insts test-string) ["rgb" "vr" "oryvr" "rvbg" "b" "r"])
+(defn combine [a b]
+  (cond
+    (= a "?") b
+    (= b "?") a
+    (not= a b) (*return* false)
+    :else a))
+
+(defn merge-code [x y]
+  (map combine x y))
+
+
+(defn code-fits? [barcode n]
+   (escape 
+     (fn [*return*]
+       (reduce merge-code (repeat n "?") (partition-all n barcode)))))
+
+(defn find-length [barcode]
+  (lsome (partial code-fits? barcode) (iterate inc 1)))
+
+(test (map find-length test-string) [3 2 5 4 1 1])
 
 (defn part-1 [barcodes]
   (->> barcodes
-    (map find-insts)
-    (map count)
+    (map find-length)
     (reduce + 0)))
 
 (test (part-1 test-string) 16)
 
 (def ans-1 (part-1 data-string))
-
+(test ans-1 7947)
 (*println* "Answer 1:" ans-1)
 
 
-
-(defn test-string-2 (str/split-lines "rro??
+(def test-string-2 
+  (str/split-lines "rro??
 ?g
 ?g???
 ??r?????
@@ -95,6 +96,11 @@ b?g??
 ?????
 ?r??v?r"))
 
+(defn part-2 [barcodes]
+  (find-length (apply str barcodes)))
 
+(test part-2 test-string-2 16)
 
-; (find-insts "?rv")
+(def ans-2 (part-2 data-string))
+(test ans-2 1759)
+(*println* "Answer 2:" ans-2)
