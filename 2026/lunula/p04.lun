@@ -1,0 +1,100 @@
+;; Advent of Code 2026 - Day 4
+
+
+(def data-string (str/split-lines (*slurp* "../input/04.txt"))) ;
+(def test-string (str/split-lines "rgbrgbrgbr
+?rv
+o??v???y
+??bg?v??
+??b?????
+???")) 
+
+;; We're interested in finding the shortest repeating pattern of 
+;; roygbv characters that will spawn the string.
+
+;; It's going to be important for us to quit early so that we don't
+;; have to check all possible strings of the full length
+
+;; Right now I'm thinking we should try to do a search, try all of the
+;; valid sort of combinations of codes.
+
+;; first-result gives the first valid result
+;; (*choose* xs) does every value
+;; (*choose* []) gives up on a branch
+
+
+;; We're going to want the first result of a code that *works* for 
+;; the given barcode
+
+  
+;; Stream helper
+(defn ncodes [] (iterate (fn [level] (for [prev level c "roygbv"] (str prev c))) [""]))
+
+(defn lcat [s]
+  ((fn go [v i s]
+     (cond (< i (count v)) [(nth v i) (memoize (fn [] (go v (inc i) s)))]
+           (nil? s) nil
+           :else (go (nth s 0) 0 (lrest s))))
+   [] 0 s))
+
+(defn all-codes [] (lrest (lcat (ncodes))))
+(defn lsome [f stream] (first (lfilter f stream)))
+
+
+(mod 5 3)
+
+(defn matches [x y]
+  (or (= x y) (= x "?")))
+
+(defn check [barcode insts]
+  (let [n (count barcode)
+        m (count insts)]
+    ((fn iter [i]
+        (or (= i n)
+            (and (matches (get barcode i) (get insts (mod i m)))
+                 (iter (inc i)))))
+     0)))
+          
+
+(test (check "royroy" "roy") true)
+(test (check "roy" "r") false)
+(test (check "?r" "r") true)
+(test (check "?ro?" "or") true)
+
+(defn find-insts [barcode]
+  (lsome (partial check barcode) (all-codes)))
+
+(test (map find-insts test-string) ["rgb" "vr" "oryvr" "rvbg" "b" "r"])
+
+(defn part-1 [barcodes]
+  (->> barcodes
+    (map find-insts)
+    (map count)
+    (reduce + 0)))
+
+(test (part-1 test-string) 16)
+
+(def ans-1 (part-1 data-string))
+
+(*println* "Answer 1:" ans-1)
+
+
+
+(defn test-string-2 (str/split-lines "rro??
+?g
+?g???
+??r?????
+??g?
+??
+yy?v?o
+???v
+b?g??
+?y??v?or
+????r?o
+??
+?????
+?r??v?r"))
+
+
+
+; (find-insts "?rv")

@@ -1,0 +1,166 @@
+;; Advent of Code 2026 - Day 3
+
+
+(def tests [
+            [".#..#
+.....
+.....
+.#..#
+....." 1]
+            [".....
+.....
+.##..
+.##..
+....." 1]
+            ["#.###
+.##.#
+##.##
+.#.#.
+.##.#" 1]
+            ["#..#
+.##.
+.##.
+#..#" 2]
+            ["#...#
+.....
+..#.#
+.....
+#.#.#" 2]
+            ["#...#..
+.......
+..#...#
+.......
+#...#..
+.......
+..#...#" 2]
+            [".##..
+.##.#
+.....
+#.##.
+..##." 2]
+            ["#.#.#
+.....
+#.#.#
+.....
+#.#.#" 5]
+            ["#####
+#####
+#####
+#####
+#####" 30]]) ;
+
+
+(def ex (first (first tests)))
+
+(defn enumerate [seq] (map-indexed vector seq))
+
+(defn grid [s]
+  (into #{}
+    (for [[row line] (enumerate (str/split-lines s))
+          [col c] (enumerate line) :when (not= c ".")]
+     [row col])))
+
+(defn pairs [l]
+  (let [v (vec l)
+        n (count v)]
+    (for [i (range n)
+          j (range (inc i) n)]
+      [(v i) (v j)])))
+
+
+(defn v- [[va vb] [wa wb]] [(- va wa) (- vb wb)])
+(defn v+ [[va vb] [wa wb]] [(+ va wa) (+ vb wb)])
+
+(defn down [[y x]] [(abs x) y])
+(defn turn-right [[y x]] [(- x) y])
+
+
+;; Let's find all of the squares
+(defn squares [grid]
+  (reduce (fn [n [a b]]
+            (let [d (v- b a)
+                  x (down d)]
+              (if (and (grid (v+ a x))
+                       (grid (v+ a (v+ d x))))
+                (inc n)
+                n)))
+          0
+          (mapcat (fn [[r row]] (pairs row)) (group-by first grid))))
+
+(test (map (fn [x] (squares (grid (first x)))) tests) 
+      [1 1 1 2 2 2 2 5 30]) 
+
+
+
+
+(def tests-2 
+  [["#...#
+.....
+.....
+.....
+#...#" 1]
+   [".#...
+....#
+.....
+#....
+...#." 1]
+   ["..#..
+.....
+#...#
+.....
+..#.." 1]
+   ["....#..
+.......
+#......
+.......
+......#
+.......
+..#...." 1]
+   ["#..#..#
+.......
+.......
+#..#..#
+.......
+.......
+#..#..#" 6]
+   ["..#....
+....#..
+.#....#
+...#...
+#....#.
+..#....
+....#.." 6]
+   ["#.###
+.##.#
+##.##
+.#.#.
+.##.#" 5]
+   ["#######
+#######
+#######
+#######
+#######
+#######
+#######" 196]]) ;
+
+(defn squares-2 [grid]
+  (count
+    (reduce (fn [seen [a b]]
+              (let [d (v- b a)
+                    x (turn-right d)
+                    c (v+ a x)
+                    d (v+ a (v+ d x))]
+                (if (and (grid c) (grid d))
+                  (conj seen #{a b c d})
+                  seen)))
+            #{}
+            (pairs (vec grid)))))
+
+(test (map (fn [x] (squares-2 (grid (first x))))  tests-2)
+      [1 1 1 1 6 6 5 196]) 
+
+(defn main []
+  (let [g (grid (slurp "../input/03.txt"))]
+    (println "Answer 1:" (squares g))
+    (println "Answer 2:" (squares-2 g))))
+

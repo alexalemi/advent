@@ -1,0 +1,7 @@
+{:paths ["." "lib"]
+ :deps {org.clojure/data.priority-map {:mvn/version "1.2.0"}}
+ :nrepl/middleware [nrepl-uuid/uuid-sessions]
+ :tasks {nrepl {:doc "Start an nREPL server on a free port and write .nrepl-port for Conjure."
+                :task (shell "jolt nrepl-server 0")}
+         notebook {:doc "Serve a notebook file or directory: jolt notebook p01.clj [port]"
+                   :task (apply shell "jolt run -m notebook" *command-line-args*)}}}

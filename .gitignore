@@ -18,6 +18,7 @@ scripts/*/input/
 */nim/p??
 */nim/p??.out
 */clojure/.clerk/
+*/clojure/.jolt/
 .mypy_cache
 .lein*
 .nrepl*

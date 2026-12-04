@@ -1,7 +1,6 @@
 (ns aoc
   (:require [clojure.string :as str]
-            [clojure.data.priority-map :refer [priority-map]]
-            [peg :as peg]))
+            [clojure.data.priority-map :refer [priority-map]]))
 
 
 ;;; Utils
