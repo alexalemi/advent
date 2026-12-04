@@ -26,12 +26,14 @@ o??v???y
   (map combine x y))
 
 (defn code-fits? [barcode n]
+  (when
    (escape 
      (fn [*return*]
-       (reduce merge-code (repeat n "?") (partition-all n barcode)))))
+       (reduce merge-code (repeat n "?") (partition-all n barcode))))
+   n))
 
 (defn find-length [barcode]
-  (lsome (partial code-fits? barcode) (iterate inc 1)))
+  (some (partial code-fits? barcode) (range 1 (inc (count barcode)))))
 
 (test (map find-length test-string) [3 2 5 4 1 1])
 
