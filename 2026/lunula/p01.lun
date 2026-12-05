@@ -1,5 +1,7 @@
 ;; Advent of Code 2026 - Day 1
 
+
+(def data-string (*slurp* "../input/01.txt")) ;
 (def test-string "57
 57
 55
@@ -20,25 +22,30 @@
 76
 43
 43
-76")
+76") ;
 
 (defn parse [s]
-	(peg-match '(some (* (number :d+) (any :s))) s))
+  (peg-match '(some (* (number :d+) (any :s))) s))
 
 (def test-data (parse test-string))
+(def data (parse data-string)) ;
 
 (defn solver [how data]
-	(reduce * 1 (map first (take 3 (sort-by second how (frequencies data))))))
+  (reduce * 1 (map first (take 3 (sort-by second how (frequencies data))))))
 
 (def part-1 (partial solver >))
 
 (test (part-1 test-data) 186276)
 
+(def ans-1 (part-1 data))
+(test ans-1 71020800)
+(*println* "Answer 1:" (part-1 data))
+
 (def part-2 (partial solver <))
 
 (test (part-2 test-data) 193050)
 
-(defn main []
-  (let [data (parse (slurp "../input/01.txt"))]
-    (println "Answer 1:" (part-1 data))
-    (println "Answer 2:" (part-2 data))))
+
+(def ans-2 (part-2 data))
+(test ans-2 31507434)
+(*println* "Answer 2:" (part-2 data))

@@ -1,6 +1,8 @@
 ;; Advent of Code 2026 - Day 3
 
 
+(def data-string (*slurp* "../input/03.txt")) ;
+
 (def tests [
             [".#..#
 .....
@@ -60,6 +62,8 @@
           [col c] (enumerate line) :when (not= c ".")]
      [row col])))
 
+(def data (grid data-string)) ;
+
 (defn pairs [l]
   (let [v (vec l)
         n (count v)]
@@ -91,6 +95,9 @@
       [1 1 1 2 2 2 2 5 30]) 
 
 
+(def ans-1 (squares data))
+(test ans-1 327)
+(*println* "Answer 1:" ans-1)
 
 
 (def tests-2 
@@ -159,8 +166,8 @@
 (test (map (fn [x] (squares-2 (grid (first x))))  tests-2)
       [1 1 1 1 6 6 5 196]) 
 
-(defn main []
-  (let [g (grid (slurp "../input/03.txt"))]
-    (println "Answer 1:" (squares g))
-    (println "Answer 2:" (squares-2 g))))
+(def ans-2 (squares-2 data))
+(test ans-2 1242)
+(*println* "Answer 2:" ans-2)
+
 
