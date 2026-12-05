@@ -9,13 +9,10 @@
 (defn parse [s]
   (peg-match `{:main (* (any (* "[" :button "]" (any :s+)) -1))
                :button (+ :replace :press :mul :div :bksp :oct)
-               :press (/ (number :d+) ~(fn [n] (tagged 'press n)))
-               :mul (/ (* "*" (number :d+))
-                       ~(fn [n] (tagged 'mul n)))
-               :div (/ (* "/" (number :d+))
-                       ~(fn [n] (tagged 'div n)))
-               :replace (/ (* (number :d+) "->" (number :d+))
-                           ~(fn [n m] (tagged 'replace [n m])))
+               :press (tagged press (number :d+))
+               :mul (tagged mul (* "*" (number :d+)))
+               :div (tagged div (* "/" (number :d+)))
+               :replace (tagged replace (group (* (number :d+) "->" (number :d+))))
                :bksp (/ (<- "bksp") :bksp)
                :oct (/ (<- "oct") :oct)}
              s))
