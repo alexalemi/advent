@@ -1,0 +1,122 @@
+;; # Advent of Code 2026 - Day 6
+
+(def data-string (*slurp* "../input/06.txt")) ;
+(def test-string "7-8
+6-9,8
+1-4,6
+5-7,6,2
+9-2,4
+3-1
+8-3") ;
+
+
+;; We'll use peg to read the file
+
+(defn parse [s]
+  (into {} 
+    (peg-match 
+      `{:main (* (some (* :line :s*)) -1) 
+        :line (group (* (number :d+) "-" 
+                        (/ (group (some (* (number :d+) (any ",")))) ~set)))}
+      s)))
+
+
+;; Seems like we're initially given the graph, but its incomplete, let's
+;; complete the graph so we are sure that for every connection
+;; there is its reverse
+
+(defn complete-graph [graph]
+  (reduce 
+    (fn [graph [n node]] (update graph n (fnil conj #{}) node))
+    graph
+    (for [[node neighbors] graph 
+          n neighbors]
+      [n node])))
+
+(def data (complete-graph (parse data-string))) ;
+(def test-data (complete-graph (parse test-string)))
+
+;; Now to find the middle, I feel like we should be able to 
+;; "peel back" the graph, one set of nodes at a time and figure out 
+;; what is left in the juicy middle
+
+
+
+(defn peel 
+  "Identify the edges and peel them back."
+  [graph]
+  (let [edge-nodes (filter (fn [[k v]] (< (count v) 4)) graph)
+        edges (into #{} (map first edge-nodes))
+        inners (difference (reduce union #{} (map second edge-nodes)) edges)]
+    (reduce 
+      (fn [graph n] (update graph n difference edges))
+      (reduce dissoc graph edges)
+      inners)))
+
+(defn center 
+  "Find the center of the graph"
+  [graph]
+  (first (first (first (drop-while #(> (count %) 1) (iterate peel graph))))))
+
+(test (center test-data) 6)
+
+(def ans-1 (center data))
+(test ans-1 1249)
+(*println* "Answer 1:" ans-1)
+
+;; ## Part 2
+;; Now we are given some coordinates, and if we align the grid with those coordinates
+;; We should be able to know where all of the lights are.
+
+
+(def data-locs {1 [47 30] 2 [29 59] 3 [56 35]})
+(def test-locs 
+  {1 [11 20] 2 [10 2] 3 [12 20]})
+
+;; How does this work, I feel like we have some kind of constraint propagation thing going on.
+;; Each node has to assign each of its neighbors to one of four different directions.
+;; The thing that keeps things consistent is if we sort of "pull" the grid, there is only one
+;; way for things to go, we have to like "lay things flat" on the grid after the given
+;; locations are fixed.
+
+(def north [0 1])
+(def south [0 -1])
+(def west [-1 0])
+(def east [1 0])
+(def directions #{north south east west})
+
+
+(defn get-loc
+  "Given a graph of connections and some initial coordinates, return the location of the given node."
+  [graph locs node])
+
+(test (get-loc test-data test-locs 7) [12 22])
+
+
+(defn edges [graph]
+  (let [edge-nodes (filter (fn [[k v]] (< (count v) 4)) graph)
+        edges (into #{} (map first edge-nodes))
+        corners (into #{} (map first (filter (fn [[k v]] (< (count v) 3)) graph)))]
+    [corners edges]))
+
+(defn frame [graph]
+  (let [[corners edge] (edges graph)
+        start (first corners)
+        next (first (intersection edge (graph start)))] 
+    (loop [path [start next]
+           remaining (reduce disj edge path)]
+      (if (empty? remaining) (partition (quot (count path) 4) path)
+        (let [next (first (intersection remaining (graph (last path))))]
+          (recur (conj path next) (disj remaining next)))))))
+
+
+(frame (nth (iterate peel data) 10))
+
+(data 663)
+
+(+ 33 32 32 32)
+
+
+((edges (nth (iterate peel data) 10)) 2026)
+
+(def ans-2 (get-loc data data-locs 2026))
