@@ -9,51 +9,47 @@
 3-1
 8-3") ;
 
-
 ;; We'll use peg to read the file
 
 (defn parse [s]
-  (into {} 
-    (peg-match 
-      `{:main (* (some (* :line :s*)) -1) 
-        :line (group (* (number :d+) "-" 
-                        (/ (group (some (* (number :d+) (any ",")))) ~set)))}
-      s)))
-
+  (into {}
+        (peg-match
+         `{:main (* (some (* :line :s*)) -1)
+           :line (group (* (number :d+) "-"
+                           (/ (group (some (* (number :d+) (any ",")))) ~set)))}
+         s)))
 
 ;; Seems like we're initially given the graph, but its incomplete, let's
 ;; complete the graph so we are sure that for every connection
 ;; there is its reverse
 
 (defn complete-graph [graph]
-  (reduce 
-    (fn [graph [n node]] (update graph n (fnil conj #{}) node))
-    graph
-    (for [[node neighbors] graph 
-          n neighbors]
-      [n node])))
+  (reduce
+   (fn [graph [n node]] (update graph n (fnil conj #{}) node))
+   graph
+   (for [[node neighbors] graph
+         n neighbors]
+     [n node])))
 
 (def data (complete-graph (parse data-string))) ;
 (def test-data (complete-graph (parse test-string)))
 
-;; Now to find the middle, I feel like we should be able to 
-;; "peel back" the graph, one set of nodes at a time and figure out 
+;; Now to find the middle, I feel like we should be able to
+;; "peel back" the graph, one set of nodes at a time and figure out
 ;; what is left in the juicy middle
 
-
-
-(defn peel 
+(defn peel
   "Identify the edges and peel them back."
   [graph]
   (let [edge-nodes (filter (fn [[k v]] (< (count v) 4)) graph)
         edges (into #{} (map first edge-nodes))
         inners (difference (reduce union #{} (map second edge-nodes)) edges)]
-    (reduce 
-      (fn [graph n] (update graph n difference edges))
-      (reduce dissoc graph edges)
-      inners)))
+    (reduce
+     (fn [graph n] (update graph n difference edges))
+     (reduce dissoc graph edges)
+     inners)))
 
-(defn center 
+(defn center
   "Find the center of the graph"
   [graph]
   (first (first (first (drop-while #(> (count %) 1) (iterate peel graph))))))
@@ -68,10 +64,9 @@
 ;; Now we are given some coordinates, and if we align the grid with those coordinates
 ;; We should be able to know where all of the lights are.
 
-
 (def data-locs {1 [47 30] 2 [29 59] 3 [56 35]})
-(def test-locs 
-  {1 [11 20] 2 [10 2] 3 [12 20]})
+(def test-locs
+  {1 [11 20] 2 [10 22] 3 [12 20]})
 
 ;; How does this work, I feel like we have some kind of constraint propagation thing going on.
 ;; Each node has to assign each of its neighbors to one of four different directions.
@@ -79,44 +74,63 @@
 ;; way for things to go, we have to like "lay things flat" on the grid after the given
 ;; locations are fixed.
 
-(def north [0 1])
-(def south [0 -1])
-(def west [-1 0])
-(def east [1 0])
-(def directions #{north south east west})
+;; After thinking about it some more, I think I just need to do triangulation.
+;; As a prerequisite, I need to be able to determine the distance from one node to another on the graph.
 
+(defn distance [graph from to]
+  (loop [seen {from 0}
+         distance 0
+         frontier #{from}]
+        (or (seen to)
+            (recur
+             (reduce (fn [x n] (assoc x n distance)) seen frontier)
+             (inc distance)
+             (difference (reduce union #{} (map graph frontier))
+                         frontier
+                         (set (keys seen)))))))
 
-(defn get-loc
-  "Given a graph of connections and some initial coordinates, return the location of the given node."
-  [graph locs node])
+;; Now we have the distances to the three given locations. If we transform coordinates
+;; to u = x + y, v = x - y, then the manhattan distance "circles" are squares on this
+;; Then the given spot if its on the horizontal walls has to have the coordinates either
+;; v - d or v + d, and if its on a vertial wall either u - d or u + d.
+;; I think therefore we only have to consider all of the combinations of those
+;; and only one of them will satisfy all of the constraints.
 
-(test (get-loc test-data test-locs 7) [12 22])
+(defn manhattan [[x1 y1] [x2 y2]] (+ (abs (- x1 x2)) (abs (- y1 y2))))
+(defn xy->uv [[x y]] [(+ x y) (- x y)])
+(defn uv->xy [[u v]] [(quot (+ u v) 2) (quot (- u v) 2)])
 
+(test (xy->uv [4 3]) [7 1])
+(test (uv->xy [7 1]) [4 3])
 
-(defn edges [graph]
-  (let [edge-nodes (filter (fn [[k v]] (< (count v) 4)) graph)
-        edges (into #{} (map first edge-nodes))
-        corners (into #{} (map first (filter (fn [[k v]] (< (count v) 3)) graph)))]
-    [corners edges]))
+(defn map-vals [f d]
+  (into {} (map (fn [[k v]] [k (f v)]) d)))
 
-(defn frame [graph]
-  (let [[corners edge] (edges graph)
-        start (first corners)
-        next (first (intersection edge (graph start)))] 
-    (loop [path [start next]
-           remaining (reduce disj edge path)]
-      (if (empty? remaining) (partition (quot (count path) 4) path)
-        (let [next (first (intersection remaining (graph (last path))))]
-          (recur (conj path next) (disj remaining next)))))))
+(map-vals xy->uv test-locs)
 
+(into {} (map (fn [[k v]] [k (distance test-data k 7)]) test-locs))
 
-(frame (nth (iterate peel data) 10))
+(defn find-loc [graph locs target]
+  (let [test-dists (into {} (map (fn [[k v]] [k (distance graph k target)]) locs))
+        works? (fn [x] (every? (fn [[n loc]] (= (test-dists n) (manhattan loc (uv->xy x)))) locs))]
+    (uv->xy
+     (first
+      (filter works?
+              (into #{}
+                    (apply concat
+                           (for [[n nloc] locs
+                                 [m mloc] locs]
+                             (let [[u1 v1] (xy->uv nloc)
+                                   [u2 v2] (xy->uv mloc)
+                                   d1 (test-dists n)
+                                   d2 (test-dists m)]
+                               [[(+ u1 d1) (+ v2 d2)]
+                                [(+ u1 d1) (- v2 d2)]
+                                [(- u1 d1) (+ v2 d2)]
+                                [(- u1 d1) (- v2 d2)]])))))))))
 
-(data 663)
+(test (find-loc test-data test-locs 7) [12 22])
 
-(+ 33 32 32 32)
-
-
-((edges (nth (iterate peel data) 10)) 2026)
-
-(def ans-2 (get-loc data data-locs 2026))
+(def ans-2 (find-loc data data-locs 2026))
+(test ans-2 [30 52])
+(*println* "Answer 2:" ans-2)
