@@ -34,25 +34,31 @@
 (def data (complete-graph (parse data-string))) ;
 (def test-data (complete-graph (parse test-string)))
 
-;; Now to find the middle, I feel like we should be able to
-;; "peel back" the graph, one set of nodes at a time and figure out
-;; what is left in the juicy middle
+;; The graph is a rectangular grid, so the distances from a node to the four corners
+;; (the nodes with only two neighbors) tell us everything about where it is.
 
-(defn peel
-  "Identify the edges and peel them back."
+(defn distances
+  "Distance from start to every node."
+  [graph start]
+  (loop [seen {start 0} frontier [start] d 1]
+    (if (empty? frontier) seen
+      (let [next (into #{} (remove #(contains? seen %) (mapcat graph frontier)))]
+        (recur (into seen (map (fn [n] [n d]) next)) next (inc d))))))
+
+(defn corner-distances
+  "For each corner, the distances from it to every node."
   [graph]
-  (let [edge-nodes (filter (fn [[k v]] (< (count v) 4)) graph)
-        edges (into #{} (map first edge-nodes))
-        inners (difference (reduce union #{} (map second edge-nodes)) edges)]
-    (reduce
-     (fn [graph n] (update graph n difference edges))
-     (reduce dissoc graph edges)
-     inners)))
+  (vec (for [[n nbrs] graph :when (= 2 (count nbrs))]
+         (distances graph n))))
+
+;; ## Part 1
+;; The center is the node that is equally far from all four corners.
 
 (defn center
   "Find the center of the graph"
   [graph]
-  (first (first (first (drop-while #(> (count %) 1) (iterate peel graph))))))
+  (let [ds (corner-distances graph)]
+    (first (filter (fn [n] (apply = (map #(% n) ds))) (keys graph)))))
 
 (test (center test-data) 6)
 
@@ -65,72 +71,31 @@
 ;; We should be able to know where all of the lights are.
 
 (def data-locs {1 [47 30] 2 [29 59] 3 [56 35]})
-(def test-locs
-  {1 [11 20] 2 [10 22] 3 [12 20]})
+(def test-locs {1 [11 20] 2 [10 22] 3 [12 20]})
 
-;; How does this work, I feel like we have some kind of constraint propagation thing going on.
-;; Each node has to assign each of its neighbors to one of four different directions.
-;; The thing that keeps things consistent is if we sort of "pull" the grid, there is only one
-;; way for things to go, we have to like "lay things flat" on the grid after the given
-;; locations are fixed.
+;; Every step away from the bottom left corner adds one to u = x + y, and every step away
+;; from the top left adds one to v = x - y. So, up to a constant, one corner's distances
+;; are u and another's are v. The known lights tell us which corners, and the constants.
 
-;; After thinking about it some more, I think I just need to do triangulation.
-;; As a prerequisite, I need to be able to determine the distance from one node to another on the graph.
+(defn shift
+  "The constant to add to the distances d to match all of the known values, if there is one."
+  [d known]
+  (let [shifts (into #{} (for [[n v] known] (- v (d n))))]
+    (when (= 1 (count shifts)) (first shifts))))
 
-(defn distance [graph from to]
-  (loop [seen {from 0}
-         distance 0
-         frontier #{from}]
-        (or (seen to)
-            (recur
-             (reduce (fn [x n] (assoc x n distance)) seen frontier)
-             (inc distance)
-             (difference (reduce union #{} (map graph frontier))
-                         frontier
-                         (set (keys seen)))))))
+(defn locate
+  "Given the graph and some known locations, find the location of the target."
+  [graph locs target]
+  (let [ds (corner-distances graph)
+        solve (fn [f]
+                (let [known (for [[n [x y]] locs] [n (f x y)])]
+                  (some (fn [d] (when-let [s (shift d known)] (+ s (d target)))) ds)))
+        u (solve +)
+        v (solve -)]
+    [(quot (+ u v) 2) (quot (- u v) 2)]))
 
-;; Now we have the distances to the three given locations. If we transform coordinates
-;; to u = x + y, v = x - y, then the manhattan distance "circles" are squares on this
-;; Then the given spot if its on the horizontal walls has to have the coordinates either
-;; v - d or v + d, and if its on a vertial wall either u - d or u + d.
-;; I think therefore we only have to consider all of the combinations of those
-;; and only one of them will satisfy all of the constraints.
+(test (locate test-data test-locs 7) [12 22])
 
-(defn manhattan [[x1 y1] [x2 y2]] (+ (abs (- x1 x2)) (abs (- y1 y2))))
-(defn xy->uv [[x y]] [(+ x y) (- x y)])
-(defn uv->xy [[u v]] [(quot (+ u v) 2) (quot (- u v) 2)])
-
-(test (xy->uv [4 3]) [7 1])
-(test (uv->xy [7 1]) [4 3])
-
-(defn map-vals [f d]
-  (into {} (map (fn [[k v]] [k (f v)]) d)))
-
-(map-vals xy->uv test-locs)
-
-(into {} (map (fn [[k v]] [k (distance test-data k 7)]) test-locs))
-
-(defn find-loc [graph locs target]
-  (let [test-dists (into {} (map (fn [[k v]] [k (distance graph k target)]) locs))
-        works? (fn [x] (every? (fn [[n loc]] (= (test-dists n) (manhattan loc (uv->xy x)))) locs))]
-    (uv->xy
-     (first
-      (filter works?
-              (into #{}
-                    (apply concat
-                           (for [[n nloc] locs
-                                 [m mloc] locs]
-                             (let [[u1 v1] (xy->uv nloc)
-                                   [u2 v2] (xy->uv mloc)
-                                   d1 (test-dists n)
-                                   d2 (test-dists m)]
-                               [[(+ u1 d1) (+ v2 d2)]
-                                [(+ u1 d1) (- v2 d2)]
-                                [(- u1 d1) (+ v2 d2)]
-                                [(- u1 d1) (- v2 d2)]])))))))))
-
-(test (find-loc test-data test-locs 7) [12 22])
-
-(def ans-2 (find-loc data data-locs 2026))
+(def ans-2 (locate data data-locs 2026))
 (test ans-2 [30 52])
 (*println* "Answer 2:" ans-2)
