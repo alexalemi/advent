@@ -1,0 +1,70 @@
+;; # Advent of Code 2026 - Day 7
+
+(def data-string (*slurp* "../input/07.txt")) ;
+
+(def test-string "A is at 10606,13707
+B is +17,-161 from A
+C is -91,+60 from D
+E is at 10379,13888
+G is +0,-0 from H
+SHOVEL is between F and C
+F is at 9960,13817
+D is between E and B")
+
+;; First we have to parse these inputs
+;; There are three kinds of inputs
+;; X is at 123,456
+;; Y is -2,+8 from X
+;; Z is between X and Y
+
+(defn parse [s] 
+  (into {} 
+   (peg-match
+    `{:main (some (* :line :s*)) 
+       :line (+ :at :from :between)
+       :at  (/ (group (* (<- :w+) " is at " (group (* (number :d+) "," (number :d+)))))
+               ~(fn [[a loc]] [a #at loc]))
+       :from  (/ (group (* (<- :w+) " is " (group (* (number (* (set "+-") :d+)) "," (number (* (set "+-") :d+)))) " from " (<- :w+)))
+                 ~(fn [[b loc d]] [b #from [loc d]]))
+       :between (/ (group (* (<- :w+) " is between " (<- :w+) " and " (<- :w+)))
+                   ~(fn [[a b c]] [a #between [b c]]))}
+     s)))
+
+(def data (parse data-string)) ; 
+(def test-data (parse test-string))
+
+(defn v+ [a b] (mapv + a b))
+(defn vhalf [x] (mapv #(quot % 2) x))
+
+(defn location [data who]
+  (let [x (data who)]
+    (match x
+      #at loc           loc
+      #from [d other]   (v+ d (location data other))
+      #between [b c]    (vhalf (v+ (location data b) (location data c)))
+      _                 nil)))
+
+
+
+(test (location test-data "E") [10379 13888])
+(test (location test-data "A") [10606 13707])
+(test (location test-data "B") [10623 13546])
+
+(test (location test-data "SHOVEL") [10185 13797])
+
+(def ans-1 (location data "SHOVEL")) 
+(test ans-1 [17179 18476])
+(*println* "Answer 1:" ans-1)
+
+;; ## Part 2
+;; Now we have to look for it under a giant X.
+;; For this I imagine we have to look at the locations of all of the different items.
+;; I suspect they draw an X on the grid.
+
+(def mloc (memoize (partial location data)))
+
+(def data-locs 
+  (into {} 
+        (filter #(not (empty? (second %))) 
+                (zipmap (keys data) (map mloc (keys data))))))
+
