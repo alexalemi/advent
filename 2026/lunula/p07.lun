@@ -18,7 +18,7 @@ D is between E and B")
 ;; Z is between X and Y
 
 (defn parse [s] 
-  (into {} 
+  (reduce (fn [d [k v]] (assoc d k (conj (d k) v))) {}
    (peg-match
     `{:main (some (* :line :s*)) 
        :line (+ :at :from :between)
@@ -33,16 +33,18 @@ D is between E and B")
 (def data (parse data-string)) ; 
 (def test-data (parse test-string))
 
-(defn v+ [a b] (mapv + a b))
-(defn vhalf [x] (mapv #(quot % 2) x))
+(defn v+ [a b] (and a b (mapv + a b)))
+(defn vhalf [x] (and x (mapv #(quot % 2) x)))
 
 (defn location [data who]
   (let [x (data who)]
-    (match x
-      #at loc           loc
-      #from [d other]   (v+ d (location data other))
-      #between [b c]    (vhalf (v+ (location data b) (location data c)))
-      _                 nil)))
+    (some (fn [rule]
+            (match rule
+              #at loc           loc
+              #from [d other]   (v+ d (location data other))
+              #between [b c]    (vhalf (v+ (location data b) (location data c)))))
+          x)))
+              
 
 
 
@@ -67,4 +69,6 @@ D is between E and B")
   (into {} 
         (filter #(not (empty? (second %))) 
                 (zipmap (keys data) (map mloc (keys data))))))
+
+
 
