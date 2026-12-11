@@ -1,4 +1,4 @@
-;; # Advent of Code 2026 - Dau 8
+;; # Advent of Code 2026 - Day 8
 
 (def data-string (*slurp* "../input/08.txt"))
 (def test-string "Seed: abcde
@@ -44,4 +44,60 @@ Password length: 8")
 ;; Now we have to add 100000000000000 to the start...
 
 (def offset 100000000000000)
+
+;; This number is too big for us to do things directly.  Instead, let's try to build up to it.  
+
+;; Let's build a sorted list of locations where we flip and add the strings
+
+test-data
+
+(defn pivots [data]
+  (let [end (+ (data :start) (data :length))]
+   (loop [locs []
+          loc (count (data :seed))
+          i 1]
+     (if (> loc end) (conj locs loc)
+         (recur 
+          (conj locs loc) 
+          (+ loc i) 
+          (inc i))))))
+
+
+(defn enumerate [v] (map-indexed vector v))
+
+(defn below [pivots k]
+   (last 
+    (take-while 
+     #(<= (second %) k)  
+     (enumerate pivots))))
+
+(defn lookup [pivots k]
+  (if (< k (first pivots))
+      k
+    (let [[i cut] (below pivots k)]
+        (lookup pivots (- (+ i i) (- k cut))))))
+
+
+(defn password [data]
+  (let [ps (pivots data)
+        lookup (memoize (partial lookup ps))]
+    (apply str
+     (for [k (range (dec (data :start)) (dec (+ (data :start) (data :length))))]
+        (get (data :seed) (lookup  k))))))
+
+(test (password test-data) "dceacbed")
+
+(test (password data) "ckscvtksgnvtkwks")
+
+;; abcde|a|cb|e d  c |  c  a  e  d 
+;; 01234|5|67|8 9 10 | 11 12 13 14
+;; 01234|0|21|4 3  2 |  6  5  4  3
+;; if we have index 13,  
+;;      2 * 3 - (13 - 11) = 6-2=4
+
+(def ans-2 (password (assoc data :start offset)))
+
+(test ans-2)
+
+(*println* "Answer 2:" ans-2)
 
