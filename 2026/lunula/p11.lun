@@ -1,4 +1,48 @@
 ;; # Advent of Code 2026 - Day 11
 
 (def data-string (*slurp* "../input/11.txt")) ;
+(def test-string "acc = acc + 48 if acc < 460
+acc = 1538 - acc
+acc = 2109 - acc if acc > 1055
+acc = acc + 513
+acc = acc + -8 if acc > 1554
+acc = 3937 - acc
+acc = 4773 - acc if acc > 2385
+acc = acc + 1 if acc > 2380
+acc = 4765 - acc if acc < 2382
+acc = acc + -1 if acc < 2384
+acc = 4769 - acc if acc < 2385
+acc = acc + -359") ; 
 
+(defn parse [s]
+  (peg-match
+   `{:main (some (* :line :s*))
+     :line (group (+ :plus :minus))
+     :plus (* "acc = acc + " (constant "+") (number (* (? "-") :d+)) (? :if))
+     :minus (* "acc = " (constant "-") (number :d+) " - acc" (? :if))
+     :if (group (* " if acc " (<- (set "><")) " " (number (* (? "-") :d+))))}
+    s))
+
+
+(def data (parse data-string)) ; 
+(def test-data (parse test-string))
+
+(defn step [acc inst]
+  (match inst
+    ["+" n] (+ acc n)
+    ["-" n] (- n acc)
+    ["+" n ["<" m]] (if (< acc m) (+ acc n) acc)
+    ["+" n [">" m]] (if (> acc m) (+ acc n) acc)
+    ["-" n ["<" m]] (if (< acc m) (- n acc) acc)
+    ["-" n [">" m]] (if (> acc m) (- n acc) acc)))
+
+(defn part-1 [data]
+  (reduce step 2026 data))
+
+(test (part-1 test-data) 3545)
+
+(def ans-1 (part-1 data))
+
+(test ans-1 765923518888)
+
+(*println* "Answer 1:" ans-1)
