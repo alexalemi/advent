@@ -1,4 +1,4 @@
-;; @ Advent of Code 2026 - Dau 9
+;; # Advent of Code 2026 - Dau 9
 
 (def data-string (*slurp* "../input/09.txt")) ;
 (def test-string "..........
