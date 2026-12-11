@@ -72,15 +72,15 @@ D is between E and B")
        :from  (/ (group (* (<- :w+) " is " (group (* (number (* (set "+-") :d+)) "," (number (* (set "+-") :d+)))) " from " (<- :w+)))
                  ~(fn [[b loc d]] {:loc loc b -1 d 1}))
        :between (/ (group (* (<- :w+) " is between " (<- :w+) " and " (<- :w+)))
-                   ~(fn [[a b c]]  {b 1 c 1 a -2}))}
-     s)))
+                   ~(fn [[a b c]]  {b 1 c 1 a -2 :loc [0 0]}))}
+     s))
 
 (def test-equations (equations test-string))
-(def data-equations (equations data-string))
+(def data-equations (equations data-string)) ;
 
 (defn unknowns [eq] (filter string? (keys eq)))
 
-(defn v* [c loc] (mapv #(* c %) loc)))
+(defn v* [c loc] (mapv #(* c %) loc))
 
 (defn equation-scale [c eq]
   (into {} (map (fn [[k v]] (if (= k :loc) [k (v* c v)] [k (* c v)])) eq)))
@@ -100,10 +100,57 @@ D is between E and B")
 (defn eliminate
   "Eliminate variable x from eq by scaling with p, if possible"
   [eq x p]
-  (let [a (eq x)
-        b (p x)]
+  (let [a (eq x) b (p x)]
     (if (and a b)
       (equation-add (equation-scale b eq) (equation-scale (- a) p))
       eq)))
 
+(test (eliminate {"X" 1 "Y" 2 :loc [0 0]} "Y" {"Y" 1 :loc [1 1]}) {"X" 1 :loc [-2 -2]})
 
+(defn map-vals [f d]
+  (into {} (map (fn [[k v]] [k (f v)]) d)))
+
+(defn solve [eqs]
+  (reduce
+   (fn [solved eq]
+     ;first remove all previous solved
+     (let [eq (reduce (fn [eq v] (if (solved v) (eliminate eq v (solved v)) eq))
+                      eq (unknowns eq))
+           v (first (unknowns eq))]
+      (if (nil? v) solved 
+        ; Add the equation and remove it from all previous ones
+        (assoc (map-vals (fn [p] (eliminate p v eq)) solved) v eq))))
+   {}
+   eqs))
+
+
+(def data-solve (solve data-equations)) ;
+(def test-solve (solve test-equations))
+
+(defn quotv [v c]
+  (mapv (fn [x] (quot x c)) v))
+
+(quot 10 -2)
+
+(defn lookup [solved v]
+  (let [eq (solved v)
+        loc (:loc eq)
+        c (eq v)]
+    (if (not= 2 (count eq))
+        nil
+        (quotv loc (- c)))))
+
+(test-solve "SHOVEL")
+
+(test (lookup test-solve "SHOVEL")
+   [10185 13797])
+
+(test (lookup data-solve "SHOVEL") [17179 18476])
+
+
+(def ans-2 (lookup data-solve "X"))
+
+(test ans-2 [14955 13453])
+
+(*println* "Answer 2:" ans-2)
+      
