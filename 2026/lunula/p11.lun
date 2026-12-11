@@ -76,10 +76,10 @@ acc = acc + -359") ;
    (match inst
      ["+" n] (map #(- % n) accs)
      ["-" n] (map #(- n %) accs)
-     ["+" n [">" m]] (mapcat (fn [acc] (filter some? [(when (> acc (+ m n)) (- acc n))) (when (< acc m) acc)]) accs)
-     ["+" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (< acc (+ m n)) (- acc n)) (when (> acc m) acc)])) accs)
-     ["-" n [">" m]] (mapcat (fn [acc] (filter some? [(when (< acc (- n m)) (- n acc)) (when (> acc m) acc)])) accs)
-     ["-" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (> acc (- n m)) (- n acc)) (when (< acc m) acc)])) accs))))
+     ["+" n [">" m]] (mapcat (fn [acc] (filter some? [(when (> acc (+ m n)) (- acc n)) (when (<= acc m) acc)])) accs)
+     ["+" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (< acc (+ m n)) (- acc n)) (when (>= acc m) acc)])) accs)
+     ["-" n [">" m]] (mapcat (fn [acc] (filter some? [(when (< acc (- n m)) (- n acc)) (when (<= acc m) acc)])) accs)
+     ["-" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (> acc (- n m)) (- n acc)) (when (>= acc m) acc)])) accs))))
 
 (reduce reverse-step #{2026} (reverse test-data))
 
@@ -88,3 +88,5 @@ acc = acc + -359") ;
 (test (reduce reverse-step #{2026} (reverse test-data))
      (set test-inps))
 
+
+(def ans-2 (count (reduce reverse-step #{2026} (reverse data))))
