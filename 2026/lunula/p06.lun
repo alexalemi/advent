@@ -41,9 +41,9 @@
   "Distance from start to every node."
   [graph start]
   (loop [seen {start 0} frontier [start] d 1]
-    (if (empty? frontier) seen
-      (let [next (into #{} (remove #(contains? seen %) (mapcat graph frontier)))]
-        (recur (into seen (map (fn [n] [n d]) next)) next (inc d))))))
+        (if (empty? frontier) seen
+          (let [next (into #{} (remove #(contains? seen %) (mapcat graph frontier)))]
+            (recur (into seen (map (fn [n] [n d]) next)) next (inc d))))))
 
 (defn corner-distances
   "For each corner, the distances from it to every node."

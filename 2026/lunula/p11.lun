@@ -12,7 +12,7 @@ acc = acc + 1 if acc > 2380
 acc = 4765 - acc if acc < 2382
 acc = acc + -1 if acc < 2384
 acc = 4769 - acc if acc < 2385
-acc = acc + -359") ; 
+acc = acc + -359") ;
 
 (defn parse [s]
   (peg-match
@@ -22,10 +22,9 @@ acc = acc + -359") ;
      :plus (* "acc = acc + " (constant "+") :num (? :if))
      :minus (* "acc = " (constant "-") :num " - acc" (? :if))
      :if (group (* " if acc " (<- (set "><")) " " :num))}
-    s))
+   s))
 
-
-(def data (parse data-string)) ; 
+(def data (parse data-string)) ;
 (def test-data (parse test-string))
 
 (defn step [acc inst]
@@ -73,20 +72,21 @@ acc = acc + -359") ;
 
 (defn reverse-step [accs inst]
   (into #{}
-   (match inst
-     ["+" n] (map #(- % n) accs)
-     ["-" n] (map #(- n %) accs)
-     ["+" n [">" m]] (mapcat (fn [acc] (filter some? [(when (> acc (+ m n)) (- acc n)) (when (<= acc m) acc)])) accs)
-     ["+" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (< acc (+ m n)) (- acc n)) (when (>= acc m) acc)])) accs)
-     ["-" n [">" m]] (mapcat (fn [acc] (filter some? [(when (< acc (- n m)) (- n acc)) (when (<= acc m) acc)])) accs)
-     ["-" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (> acc (- n m)) (- n acc)) (when (>= acc m) acc)])) accs))))
+        (match inst
+          ["+" n] (map #(- % n) accs)
+          ["-" n] (map #(- n %) accs)
+          ["+" n [">" m]] (mapcat (fn [acc] (filter some? [(when (> acc (+ m n)) (- acc n)) (when (<= acc m) acc)])) accs)
+          ["+" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (< acc (+ m n)) (- acc n)) (when (>= acc m) acc)])) accs)
+          ["-" n [">" m]] (mapcat (fn [acc] (filter some? [(when (< acc (- n m)) (- n acc)) (when (<= acc m) acc)])) accs)
+          ["-" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (> acc (- n m)) (- n acc)) (when (>= acc m) acc)])) accs))))
 
 (reduce reverse-step #{2026} (reverse test-data))
 
 (reverse-step #{2026} (first test-data))
 
 (test (reduce reverse-step #{2026} (reverse test-data))
-     (set test-inps))
-
+      (set test-inps))
 
 (def ans-2 (count (reduce reverse-step #{2026} (reverse data))))
+
+(*println* "Answer 2:" ans-2)

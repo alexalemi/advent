@@ -6,20 +6,20 @@ Password start: 60
 Password length: 8")
 
 (defn parse [s]
-  (first 
-    (peg-match
-          `(/ (* "Seed: "
-                  (<- :w+)
-                  :s+
-                  "Password start: "
-                  (number :d+)
-                  :s+
-                  "Password length: "
-                  (number :d+)
-                  :s*
-                  -1)
-              ~(fn [seed start length] {:seed seed :start start :length length}))
-          s)))
+  (first
+   (peg-match
+    `(/ (* "Seed: "
+           (<- :w+)
+           :s+
+           "Password start: "
+           (number :d+)
+           :s+
+           "Password length: "
+           (number :d+)
+           :s*
+           -1)
+        ~(fn [seed start length] {:seed seed :start start :length length}))
+    s)))
 
 (def test-data (parse test-string))
 (def data (parse data-string))
@@ -28,11 +28,10 @@ Password length: 8")
   (let [end (+ start length)]
     (loop [s seed
            i 0]
-      (if (> (count s) end)
-          (subs s (dec start) (dec end))
-          (recur (apply str s (reverse (subs s i (+ i (inc i))))) 
-                 (inc i))))))
-
+          (if (> (count s) end)
+            (subs s (dec start) (dec end))
+            (recur (apply str s (reverse (subs s i (+ i (inc i)))))
+                   (inc i))))))
 
 (test (part-1 test-data) "dceacbed")
 
@@ -45,7 +44,7 @@ Password length: 8")
 
 (def offset 100000000000000)
 
-;; This number is too big for us to do things directly.  Instead, let's try to build up to it.  
+;; This number is too big for us to do things directly.  Instead, let's try to build up to it.
 
 ;; Let's build a sorted list of locations where we flip and add the strings
 
@@ -53,23 +52,22 @@ test-data
 
 (defn pivots [data]
   (let [end (+ (data :start) (data :length))]
-   (loop [locs []
-          loc (count (data :seed))
-          i 1]
-     (if (> loc end) (conj locs loc)
-         (recur 
-          (conj locs loc) 
-          (+ loc i) 
-          (inc i))))))
-
+    (loop [locs []
+           loc (count (data :seed))
+           i 1]
+          (if (> loc end) (conj locs loc)
+            (recur
+             (conj locs loc)
+             (+ loc i)
+             (inc i))))))
 
 (defn enumerate [v] (map-indexed vector v))
 
 (defn below [pivots k]
-   (last 
-    (take-while 
-     #(<= (second %) k)  
-     (enumerate pivots))))
+  (last
+   (take-while
+    #(<= (second %) k)
+    (enumerate pivots))))
 
 (defn below [n k]
   (let [i (int (/ (- (sqrt (inc (* 8 (- k n)))) 1) 2))]
@@ -77,24 +75,24 @@ test-data
 
 (defn lookup [n k]
   (if (< k n)
-      k
+    k
     (let [[i cut] (below n k)]
-        (lookup n (- (+ i i) (- k cut))))))
+      (lookup n (- (+ i i) (- k cut))))))
 
 (defn password [{:keys [seed start length]}]
   (let [lookup (partial lookup (count seed))]
     (apply str
-     (for [k (range (dec start) (dec (+ start length)))]
-        (get seed (lookup k))))))
+           (for [k (range (dec start) (dec (+ start length)))]
+             (get seed (lookup k))))))
 
 (test (password test-data) "dceacbed")
 
 (test (password data) "ckscvtksgnvtkwks")
 
-;; abcde|a|cb|e d  c |  c  a  e  d 
+;; abcde|a|cb|e d  c |  c  a  e  d
 ;; 01234|5|67|8 9 10 | 11 12 13 14
 ;; 01234|0|21|4 3  2 |  6  5  4  3
-;; if we have index 13,  
+;; if we have index 13,
 ;;      2 * 3 - (13 - 11) = 6-2=4
 
 (def ans-2 (password (update data :start + offset)))
@@ -102,4 +100,3 @@ test-data
 (test ans-2 "kwcgnvvcsgnvtkwc")
 
 (*println* "Answer 2:" ans-2)
-

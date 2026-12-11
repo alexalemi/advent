@@ -1,15 +1,14 @@
 ;; Advent of Code 2026 - Day 4
 
-
 (def data-string (str/split-lines (*slurp* "../input/04.txt"))) ;
 (def test-string (str/split-lines "rgbrgbrgbr
 ?rv
 o??v???y
 ??bg?v??
 ??b?????
-???")) 
+???"))
 
-;; We're interested in finding the shortest repeating pattern of 
+;; We're interested in finding the shortest repeating pattern of
 ;; roygbv characters that will spawn the string.
 
 ;; It's going to be important for us to quit early so that we don't
@@ -27,10 +26,10 @@ o??v???y
 
 (defn code-fits? [barcode n]
   (when
-   (escape 
-     (fn [*return*]
-       (reduce merge-code (repeat n "?") (partition-all n barcode))))
-   n))
+    (escape
+      (fn [*return*]
+        (reduce merge-code (repeat n "?") (partition-all n barcode))))
+    n))
 
 (defn find-length [barcode]
   (some (partial code-fits? barcode) (range 1 (inc (count barcode)))))
@@ -39,8 +38,8 @@ o??v???y
 
 (defn part-1 [barcodes]
   (->> barcodes
-    (map find-length)
-    (reduce + 0)))
+       (map find-length)
+       (reduce + 0)))
 
 (test (part-1 test-string) 16)
 
@@ -48,8 +47,7 @@ o??v???y
 (test ans-1 7947)
 (*println* "Answer 1:" ans-1)
 
-
-(def test-string-2 
+(def test-string-2
   (str/split-lines "rro??
 ?g
 ?g???

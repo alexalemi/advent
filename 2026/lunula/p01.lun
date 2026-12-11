@@ -1,6 +1,5 @@
 ;; Advent of Code 2026 - Day 1
 
-
 (def data-string (*slurp* "../input/01.txt")) ;
 (def test-string "57
 57
@@ -44,7 +43,6 @@
 (def part-2 (partial solver <))
 
 (test (part-2 test-data) 193050)
-
 
 (def ans-2 (part-2 data))
 (test ans-2 31507434)

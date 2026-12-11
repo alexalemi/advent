@@ -1,6 +1,5 @@
 ;; Advent of Code 2026 - Day 3
 
-
 (def data-string (*slurp* "../input/03.txt")) ;
 
 (def tests [
@@ -51,16 +50,15 @@
 #####
 #####" 30]]) ;
 
-
 (def ex (first (first tests)))
 
 (defn enumerate [seq] (map-indexed vector seq))
 
 (defn grid [s]
   (into #{}
-    (for [[row line] (enumerate (str/split-lines s))
-          [col c] (enumerate line) :when (not= c ".")]
-     [row col])))
+        (for [[row line] (enumerate (str/split-lines s))
+              [col c] (enumerate line) :when (not= c ".")]
+          [row col])))
 
 (def data (grid data-string)) ;
 
@@ -71,13 +69,11 @@
           j (range (inc i) n)]
       [(v i) (v j)])))
 
-
 (defn v- [[va vb] [wa wb]] [(- va wa) (- vb wb)])
 (defn v+ [[va vb] [wa wb]] [(+ va wa) (+ vb wb)])
 
 (defn down [[y x]] [(abs x) y])
 (defn turn-right [[y x]] [(- x) y])
-
 
 ;; Let's find all of the squares
 (defn squares [grid]
@@ -91,16 +87,14 @@
           0
           (mapcat (fn [[r row]] (pairs row)) (group-by first grid))))
 
-(test (map (fn [x] (squares (grid (first x)))) tests) 
-      [1 1 1 2 2 2 2 5 30]) 
-
+(test (map (fn [x] (squares (grid (first x)))) tests)
+      [1 1 1 2 2 2 2 5 30])
 
 (def ans-1 (squares data))
 (test ans-1 327)
 (*println* "Answer 1:" ans-1)
 
-
-(def tests-2 
+(def tests-2
   [["#...#
 .....
 .....
@@ -152,22 +146,20 @@
 
 (defn squares-2 [grid]
   (count
-    (reduce (fn [seen [a b]]
-              (let [d (v- b a)
-                    x (turn-right d)
-                    c (v+ a x)
-                    d (v+ a (v+ d x))]
-                (if (and (grid c) (grid d))
-                  (conj seen #{a b c d})
-                  seen)))
-            #{}
-            (pairs (vec grid)))))
+   (reduce (fn [seen [a b]]
+             (let [d (v- b a)
+                   x (turn-right d)
+                   c (v+ a x)
+                   d (v+ a (v+ d x))]
+               (if (and (grid c) (grid d))
+                 (conj seen #{a b c d})
+                 seen)))
+           #{}
+           (pairs (vec grid)))))
 
 (test (map (fn [x] (squares-2 (grid (first x))))  tests-2)
-      [1 1 1 1 6 6 5 196]) 
+      [1 1 1 1 6 6 5 196])
 
 (def ans-2 (squares-2 data))
 (test ans-2 1242)
 (*println* "Answer 2:" ans-2)
-
-

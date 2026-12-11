@@ -1,57 +1,51 @@
 ;; # Advent of Code 2026 - Day 2
 
-
 (def data-string (str/trim (*slurp* "../input/02.txt"))) ;
-(def tests 
+(def tests
   [["obbvb" 16]
    ["roygbv" 11]
    ["vbgyor" 30]
    ["vvvvvv" 35]])
 
-
 (defn next-letter [x]
   (case x
-        "r" "o"
-        "o" "y"
-        "y" "g"
-        "g" "b"
-        "b" "v"
-        "v" "r"))
+    "r" "o"
+    "o" "y"
+    "y" "g"
+    "g" "b"
+    "b" "v"
+    "v" "r"))
 
 (defn step [waypoint state]
   ((fn iter [i state]
      (if (= state waypoint) i
-         (iter (inc i) (next-letter state))))
+       (iter (inc i) (next-letter state))))
    1 (next-letter state)))
-
 
 (defn distance [instructions]
   (first
-   (reduce 
-     (fn [[steps state] target] 
-       [(+ steps (step target state)) target])
-     [0 "r"]
-     instructions)))
+   (reduce
+    (fn [[steps state] target]
+      [(+ steps (step target state)) target])
+    [0 "r"]
+    instructions)))
 
-(test (map distance (map first tests)) [16 11 30 35]) 
+(test (map distance (map first tests)) [16 11 30 35])
 
 (def ans-1 (distance data-string))
 (test ans-1 3690)
 (*println* "Answer 1:" ans-1)
 
-
 (def tests-2 ["rybryb" "vrvbvg" "groovyyoyo" "roygbvroygbvroygbv"])
-              
 
 (defn weight [x]
   (case x
-        "r" 6
-        "o" 1
-        "y" 2
-        "g" 3
-        "b" 4
-        "v" 5))
-
+    "r" 6
+    "o" 1
+    "y" 2
+    "g" 3
+    "b" 4
+    "v" 5))
 
 (defn sorted-distance [instructions]
   (distance (sort-by weight > instructions)))
@@ -61,4 +55,3 @@
 (def ans-2 (sorted-distance data-string))
 (test ans-2 6115)
 (*println* "Answer 2:" ans-2)
-  

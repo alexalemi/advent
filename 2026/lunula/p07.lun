@@ -17,20 +17,20 @@ D is between E and B")
 ;; Y is -2,+8 from X
 ;; Z is between X and Y
 
-(defn parse [s] 
+(defn parse [s]
   (reduce (fn [d [k v]] (assoc d k (conj (d k) v))) {}
-   (peg-match
-    `{:main (some (* :line :s*)) 
-       :line (+ :at :from :between)
-       :at  (/ (group (* (<- :w+) " is at " (group (* (number :d+) "," (number :d+)))))
-               ~(fn [[a loc]] [a #at loc]))
-       :from  (/ (group (* (<- :w+) " is " (group (* (number (* (set "+-") :d+)) "," (number (* (set "+-") :d+)))) " from " (<- :w+)))
-                 ~(fn [[b loc d]] [b #from [loc d]]))
-       :between (/ (group (* (<- :w+) " is between " (<- :w+) " and " (<- :w+)))
-                   ~(fn [[a b c]] [a #between [b c]]))}
-     s)))
+          (peg-match
+           `{:main (some (* :line :s*))
+             :line (+ :at :from :between)
+             :at  (/ (group (* (<- :w+) " is at " (group (* (number :d+) "," (number :d+)))))
+                     ~(fn [[a loc]] [a #at loc]))
+             :from  (/ (group (* (<- :w+) " is " (group (* (number (* (set "+-") :d+)) "," (number (* (set "+-") :d+)))) " from " (<- :w+)))
+                       ~(fn [[b loc d]] [b #from [loc d]]))
+             :between (/ (group (* (<- :w+) " is between " (<- :w+) " and " (<- :w+)))
+                         ~(fn [[a b c]] [a #between [b c]]))}
+           s)))
 
-(def data (parse data-string)) ; 
+(def data (parse data-string)) ;
 (def test-data (parse test-string))
 
 (defn v+ [a b] (and a b (mapv + a b)))
@@ -44,9 +44,6 @@ D is between E and B")
               #from [d other]   (v+ d (location data other))
               #between [b c]    (vhalf (v+ (location data b) (location data c)))))
           x)))
-              
-
-
 
 (test (location test-data "E") [10379 13888])
 (test (location test-data "A") [10606 13707])
@@ -54,7 +51,7 @@ D is between E and B")
 
 (test (location test-data "SHOVEL") [10185 13797])
 
-(def ans-1 (location data "SHOVEL")) 
+(def ans-1 (location data "SHOVEL"))
 (test ans-1 [17179 18476])
 (*println* "Answer 1:" ans-1)
 
@@ -64,16 +61,16 @@ D is between E and B")
 ;; I suspect they draw an X on the grid.
 
 (defn equations [s]
-   (peg-match
-    `{:main (some (* :line :s*)) 
-       :line (+ :at :from :between)
-       :at  (/ (group (* (<- :w+) " is at " (group (* (number :d+) "," (number :d+)))))
-               ~(fn [[a loc]] {:loc loc a -1}))
-       :from  (/ (group (* (<- :w+) " is " (group (* (number (* (set "+-") :d+)) "," (number (* (set "+-") :d+)))) " from " (<- :w+)))
-                 ~(fn [[b loc d]] {:loc loc b -1 d 1}))
-       :between (/ (group (* (<- :w+) " is between " (<- :w+) " and " (<- :w+)))
-                   ~(fn [[a b c]]  {b 1 c 1 a -2 :loc [0 0]}))}
-     s))
+  (peg-match
+   `{:main (some (* :line :s*))
+     :line (+ :at :from :between)
+     :at  (/ (group (* (<- :w+) " is at " (group (* (number :d+) "," (number :d+)))))
+             ~(fn [[a loc]] {:loc loc a -1}))
+     :from  (/ (group (* (<- :w+) " is " (group (* (number (* (set "+-") :d+)) "," (number (* (set "+-") :d+)))) " from " (<- :w+)))
+               ~(fn [[b loc d]] {:loc loc b -1 d 1}))
+     :between (/ (group (* (<- :w+) " is between " (<- :w+) " and " (<- :w+)))
+                 ~(fn [[a b c]]  {b 1 c 1 a -2 :loc [0 0]}))}
+   s))
 
 (def test-equations (equations test-string))
 (def data-equations (equations data-string)) ;
@@ -91,7 +88,7 @@ D is between E and B")
   (into {} (filter (fn [[k v]] (not= v 0)) m)))
 
 (defn equation-add [p q]
-  (assoc 
+  (assoc
    (drop-zeros (merge-with + (dissoc p :loc) (dissoc q :loc)))
    :loc (v+ (p :loc) (q :loc))))
 
@@ -117,12 +114,11 @@ D is between E and B")
      (let [eq (reduce (fn [eq v] (if (solved v) (eliminate eq v (solved v)) eq))
                       eq (unknowns eq))
            v (first (unknowns eq))]
-      (if (nil? v) solved 
-        ; Add the equation and remove it from all previous ones
-        (assoc (map-vals (fn [p] (eliminate p v eq)) solved) v eq))))
+       (if (nil? v) solved
+         ; Add the equation and remove it from all previous ones
+         (assoc (map-vals (fn [p] (eliminate p v eq)) solved) v eq))))
    {}
    eqs))
-
 
 (def data-solve (solve data-equations)) ;
 (def test-solve (solve test-equations))
@@ -137,20 +133,18 @@ D is between E and B")
         loc (:loc eq)
         c (eq v)]
     (if (not= 2 (count eq))
-        nil
-        (quotv loc (- c)))))
+      nil
+      (quotv loc (- c)))))
 
 (test-solve "SHOVEL")
 
 (test (lookup test-solve "SHOVEL")
-   [10185 13797])
+      [10185 13797])
 
 (test (lookup data-solve "SHOVEL") [17179 18476])
-
 
 (def ans-2 (lookup data-solve "X"))
 
 (test ans-2 [14955 13453])
 
 (*println* "Answer 2:" ans-2)
-      
