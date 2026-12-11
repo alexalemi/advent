@@ -71,19 +71,21 @@ test-data
      #(<= (second %) k)  
      (enumerate pivots))))
 
-(defn lookup [pivots k]
-  (if (< k (first pivots))
+(defn below [n k]
+  (let [i (int (/ (- (sqrt (inc (* 8 (- k n)))) 1) 2))]
+    [i (+ n (quot (* i (inc i)) 2))]))
+
+(defn lookup [n k]
+  (if (< k n)
       k
-    (let [[i cut] (below pivots k)]
-        (lookup pivots (- (+ i i) (- k cut))))))
+    (let [[i cut] (below n k)]
+        (lookup n (- (+ i i) (- k cut))))))
 
-
-(defn password [data]
-  (let [ps (pivots data)
-        lookup (memoize (partial lookup ps))]
+(defn password [{:keys [seed start length]}]
+  (let [lookup (partial lookup (count seed))]
     (apply str
-     (for [k (range (dec (data :start)) (dec (+ (data :start) (data :length))))]
-        (get (data :seed) (lookup  k))))))
+     (for [k (range (dec start) (dec (+ start length)))]
+        (get seed (lookup k))))))
 
 (test (password test-data) "dceacbed")
 
@@ -95,9 +97,9 @@ test-data
 ;; if we have index 13,  
 ;;      2 * 3 - (13 - 11) = 6-2=4
 
-(def ans-2 (password (assoc data :start offset)))
+(def ans-2 (password (update data :start + offset)))
 
-(test ans-2)
+(test ans-2 "kwcgnvvcsgnvtkwc")
 
 (*println* "Answer 2:" ans-2)
 
