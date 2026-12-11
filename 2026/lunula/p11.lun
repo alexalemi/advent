@@ -18,9 +18,10 @@ acc = acc + -359") ;
   (peg-match
    `{:main (some (* :line :s*))
      :line (group (+ :plus :minus))
-     :plus (* "acc = acc + " (constant "+") (number (* (? "-") :d+)) (? :if))
-     :minus (* "acc = " (constant "-") (number :d+) " - acc" (? :if))
-     :if (group (* " if acc " (<- (set "><")) " " (number (* (? "-") :d+))))}
+     :num (number (* (? "-") :d+))
+     :plus (* "acc = acc + " (constant "+") :num (? :if))
+     :minus (* "acc = " (constant "-") :num " - acc" (? :if))
+     :if (group (* " if acc " (<- (set "><")) " " :num))}
     s))
 
 
@@ -36,13 +37,54 @@ acc = acc + -359") ;
     ["-" n ["<" m]] (if (< acc m) (- n acc) acc)
     ["-" n [">" m]] (if (> acc m) (- n acc) acc)))
 
-(defn part-1 [data]
-  (reduce step 2026 data))
+(defn execute [data start]
+  (reduce step start data))
+
+(defn part-1 [data] (execute data 2026))
 
 (test (part-1 test-data) 3545)
 
 (def ans-1 (part-1 data))
 
-(test ans-1 765923518888)
+(test ans-1 9104620)
 
 (*println* "Answer 1:" ans-1)
+
+;; ## Part 2
+;; Now we need to find the inputs that output 2026
+
+(def test-inps [412, 415, 416, 421, 422, 423, 424, 429, 430, 433, 438, 441, 442, 447, 448, 449, 450, 455, 456, 459, 460, 463, 464, 469, 470, 471, 472, 477, 478, 481, 486, 489, 490, 495, 496, 497, 498, 503, 504, 507])
+
+(test (set (map (partial execute test-data) test-inps)) #{2026})
+
+;; So now I think we want to run the instructions backwards. If its a simple add or subtract we can just give a single thing, but if there is an if condition we have to consider whether we need to branch.
+
+;; acc' = acc + n
+;;  -> acc = acc' - n
+;; acc' = acc + n if acc > m
+;;   acc = acc' - n  if acc' > m + n
+;;  or  acc = acc'  if acc' < m
+
+;; acc' = n - acc
+;;    acc = n - acc'
+
+;; acc' = n - acc if acc > m
+;;    acc = n - acc'  if acc'  < n - m
+
+(defn reverse-step [accs inst]
+  (into #{}
+   (match inst
+     ["+" n] (map #(- % n) accs)
+     ["-" n] (map #(- n %) accs)
+     ["+" n [">" m]] (mapcat (fn [acc] (filter some? [(when (> acc (+ m n)) (- acc n))) (when (< acc m) acc)]) accs)
+     ["+" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (< acc (+ m n)) (- acc n)) (when (> acc m) acc)])) accs)
+     ["-" n [">" m]] (mapcat (fn [acc] (filter some? [(when (< acc (- n m)) (- n acc)) (when (> acc m) acc)])) accs)
+     ["-" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (> acc (- n m)) (- n acc)) (when (< acc m) acc)])) accs))))
+
+(reduce reverse-step #{2026} (reverse test-data))
+
+(reverse-step #{2026} (first test-data))
+
+(test (reduce reverse-step #{2026} (reverse test-data))
+     (set test-inps))
+
