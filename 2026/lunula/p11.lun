@@ -1,0 +1,4 @@
+;; # Advent of Code 2026 - Day 11
+
+(def data-string (*slurp* "../input/11.txt")) ;
+

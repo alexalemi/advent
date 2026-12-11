@@ -63,12 +63,47 @@ D is between E and B")
 ;; For this I imagine we have to look at the locations of all of the different items.
 ;; I suspect they draw an X on the grid.
 
-(def mloc (memoize (partial location data)))
+(defn equations [s]
+   (peg-match
+    `{:main (some (* :line :s*)) 
+       :line (+ :at :from :between)
+       :at  (/ (group (* (<- :w+) " is at " (group (* (number :d+) "," (number :d+)))))
+               ~(fn [[a loc]] {:loc loc a -1}))
+       :from  (/ (group (* (<- :w+) " is " (group (* (number (* (set "+-") :d+)) "," (number (* (set "+-") :d+)))) " from " (<- :w+)))
+                 ~(fn [[b loc d]] {:loc loc b -1 d 1}))
+       :between (/ (group (* (<- :w+) " is between " (<- :w+) " and " (<- :w+)))
+                   ~(fn [[a b c]]  {b 1 c 1 a -2}))}
+     s)))
 
-(def data-locs 
-  (into {} 
-        (filter #(not (empty? (second %))) 
-                (zipmap (keys data) (map mloc (keys data))))))
+(def test-equations (equations test-string))
+(def data-equations (equations data-string))
 
+(defn unknowns [eq] (filter string? (keys eq)))
+
+(defn v* [c loc] (mapv #(* c %) loc)))
+
+(defn equation-scale [c eq]
+  (into {} (map (fn [[k v]] (if (= k :loc) [k (v* c v)] [k (* c v)])) eq)))
+
+(test (equation-scale 3 {"A" 1 "B" -1 :loc [2 3]}) {"A" 3 "B" -3 :loc [6 9]})
+
+(defn drop-zeros [m]
+  (into {} (filter (fn [[k v]] (not= v 0)) m)))
+
+(defn equation-add [p q]
+  (assoc 
+   (drop-zeros (merge-with + (dissoc p :loc) (dissoc q :loc)))
+   :loc (v+ (p :loc) (q :loc))))
+
+(test (equation-add {"A" 1 "B" 2 "C" 3 :loc [1 2]} {"A" -1 "B" 1 "C" 2 :loc [-1 2]}) {"B" 3 "C" 5 :loc [0 4]})
+
+(defn eliminate
+  "Eliminate variable x from eq by scaling with p, if possible"
+  [eq x p]
+  (let [a (eq x)
+        b (p x)]
+    (if (and a b)
+      (equation-add (equation-scale b eq) (equation-scale (- a) p))
+      eq)))
 
 
