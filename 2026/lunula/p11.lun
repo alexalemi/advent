@@ -58,7 +58,8 @@ acc = acc + -359") ;
 
 ;; So now I think we want to run the instructions backwards. If its a simple add or subtract we can just give a single thing, but if there is an if condition we have to consider whether we need to branch.
 
-;; acc' = acc + n
+;; ```
+;;; acc' = acc + n
 ;;  -> acc = acc' - n
 ;; acc' = acc + n if acc > m
 ;;   acc = acc' - n  if acc' > m + n
@@ -69,24 +70,53 @@ acc = acc + -359") ;
 
 ;; acc' = n - acc if acc > m
 ;;    acc = n - acc'  if acc'  < n - m
+;; ```
 
-(defn reverse-step [accs inst]
-  (into #{}
-        (match inst
-          ["+" n] (map #(- % n) accs)
-          ["-" n] (map #(- n %) accs)
-          ["+" n [">" m]] (mapcat (fn [acc] (filter some? [(when (> acc (+ m n)) (- acc n)) (when (<= acc m) acc)])) accs)
-          ["+" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (< acc (+ m n)) (- acc n)) (when (>= acc m) acc)])) accs)
-          ["-" n [">" m]] (mapcat (fn [acc] (filter some? [(when (< acc (- n m)) (- n acc)) (when (<= acc m) acc)])) accs)
-          ["-" n ["<" m]] (mapcat (fn [acc] (filter some? [(when (> acc (- n m)) (- n acc)) (when (>= acc m) acc)])) accs))))
+;; Originally I tried to run things backwards and find all of the values, but that was too much for the real input.
+;; So instead I think we have to work on ranges instead.
 
-(reduce reverse-step #{2026} (reverse test-data))
+;; We'll encode ranges as tuples [lo hi] where we'll do inclusive lo and hi, so we start with [2026 2026] and work our way backwards.
 
-(reverse-step #{2026} (first test-data))
+;; So, let's say we have some kind of range [lo hi], if we have a rule like
+;; `acc' = acc + n => acc = acc' - n`
+;; then all we have to do is shift the range.
 
-(test (reduce reverse-step #{2026} (reverse test-data))
-      (set test-inps))
+;; For the minus rule:
+;; `acc' = n - acc => acc = n - acc'`
 
-; (def ans-2 (count (reduce reverse-step #{2026} (reverse data))))
+(defn above [[lo hi] m] (when (< m hi) [(max lo (inc m)) hi]))     ; the values > m
+(defn below [[lo hi] m] (when (< lo m) [lo (min hi (dec m))]))     ; the values < m
+(defn at-most [[lo hi] m] (when (<= lo m) [lo (min hi m)]))        ; the values <= m
+(defn at-least [[lo hi] m] (when (<= m hi) [(max lo m) hi]))       ; the values >= m
 
-; (*println* "Answer 2:" ans-2)
+(defn undo
+  "The ranges of acc that an instruction turns into the range r."
+  [[op n [cmp m]] [lo hi :as r]]
+  (let [before (if (= op "+") [(- lo n) (- hi n)] [(- n hi) (- n lo)])]
+    (case cmp
+      nil [before]
+      ">" [(above before m) (at-most r m)]
+      "<" [(below before m) (at-least r m)])))
+
+(defn merge-ranges [rs]
+  (reduce (fn [out [lo hi]]
+            (let [[plo phi] (peek out)]
+              (if (and phi (<= lo (inc phi)))
+                (conj (pop out) [plo (max phi hi)])
+                (conj out [lo hi]))))
+          [] (sort rs)))
+
+(defn reverse-step-ranges [rs inst]
+  (merge-ranges (remove nil? (mapcat (partial undo inst) rs))))
+
+(defn part-2 [data]
+  (->> (reverse data)
+       (reduce reverse-step-ranges [[2026 2026]])
+       (map (fn [[lo hi]] (inc (- hi lo))))
+       (reduce + 0)))
+
+(test (part-2 test-data) 40)
+
+(def ans-2 (part-2 data))
+(test ans-2 165945186121400)
+(*println* "Answer 2:" ans-2)

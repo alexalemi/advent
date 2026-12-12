@@ -1,3 +1,154 @@
 ;; # Advent of Code 2026 - Day 10
 
 (def data-string (*slurp* "../input/10.txt")) ;
+
+(def test-string "###################
+#@#...#@....#@....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....S#...#S#...#S#
+###################
+
+#########################
+#@..#.#@....#@..#.#@....#
+#.###.#.#####.#.#.#####.#
+#.....#.#...#.#.#.#.#...#
+#####.#.#.###.###.#.#.###
+#....S#....S#....S#....S#
+#########################
+
+#########################
+#@..#...#@....#.#@......#
+#.#.#.#.#.#####.#.#.#####
+#.#...#.#.#.....#.#.....#
+#.#######.#.###.#.#####.#
+#...#...#.#...#.#.#...#.#
+#.#.#.###.###.#.#.###.#.#
+#.#....S#.....#S#...#..S#
+#########################") ;
+
+(defn enumerate [v] (map-indexed vector v))
+
+(defn parse [s]
+  (let [board
+        (into {}
+              (for [[y line] (enumerate (str/split-lines s))
+                    [x chr] (enumerate line)
+                    :when (#{"S" "@" "."} chr)]
+                [[x y] chr]))]
+    {:locs (set (keys board))
+     :starts (reduce (fn [s [k v]] (if (= v "@") (conj s k) s)) #{} board)
+     :ends (reduce (fn [s [k v]] (if (= v "S") (conj s k) s)) #{} board)}))
+
+(def data (map parse (str/split data-string "\n\n"))) ;
+(def test-data (map parse (str/split test-string "\n\n")))
+
+(def neighs [[0 1] [0 -1] [1 0] [-1 0]])
+
+(defn v+ [a b] (mapv + a b))
+
+(defn robot [{:keys [starts locs ends]} pos]
+  (loop [seen #{pos}
+         frontier #{pos}
+         dist 0]
+        (let [cands (intersection locs
+                                  (difference (set (for [loc frontier n neighs] (v+ loc n)))
+                                              seen frontier))]
+          (if (not (empty? (intersection cands ends)))
+            (inc dist)
+            (recur (union seen cands) cands (inc dist))))))
+
+(defn region-steps [region]
+  (reduce (fn [t pos] (+ t (robot region pos))) 0 (:starts region)))
+
+(defn part-1 [data]
+  (apply * (map region-steps data)))
+
+(test (part-1 test-data) 48384)
+
+(def ans-1 (part-1 data))
+(test ans-1 45048213504)
+
+(*println* "Answer 1:" ans-1)
+
+;; ## Part 2
+;; Broadcast mode. Now all of the robots follow the same instructions.
+
+(import "std/heap" :as heap)
+
+;; A* ported from ../clojure/aoc.clj. Clojure's priority-map can lower a node's priority
+;; in place; std/heap can't, so a node is pushed again whenever a cheaper way to it is
+;; found, and an entry popped with more than the node's best cost is skipped.
+
+(defn path-to
+  "Nodes from the start to goal, or nil if goal was never reached."
+  [parent goal]
+  (when (contains? parent goal)
+    (loop [n goal p []] (if (nil? n) (vec (reverse p)) (recur (parent n) (conj p n))))))
+
+(defn a-star
+  "{:cost :path :goal :dist :parent}; the first three are nil if no goal is reached.
+  nbrs: node -> {node cost} or [[node cost] ...], costs >= 0.
+  h: lower bound on the remaining cost, or nil to prune a dead end.
+  With no goal?, a Dijkstra flood of everything reachable."
+  ([nbrs start] (a-star nbrs start (constantly false)))
+  ([nbrs start goal?] (a-star nbrs start goal? (constantly 0)))
+  ([nbrs start goal? h]
+   (loop [q (if-let [e (h start)] (heap/push [] e [0 start]) [])
+          dist {start 0} parent {start nil}]
+         (if-let [[_ [d x]] (heap/peek q)]
+           (cond
+             (> d (dist x)) (recur (heap/pop q) dist parent)
+             (goal? x) {:cost d :path (path-to parent x) :goal x :dist dist :parent parent}
+             :else
+             (let [[q dist parent]
+                   (reduce (fn [[q dist parent :as acc] [n c]]
+                             (let [g (+ d c)]
+                               (if (< g (get dist n ##Inf))
+                                 (if-let [e (h n)]
+                                   [(heap/push q (+ g e) [g n]) (assoc dist n g) (assoc parent n x)]
+                                   acc)
+                                 acc)))
+                           [(heap/pop q) dist parent] (nbrs x))]
+               (recur q dist parent)))
+           {:cost nil :path nil :goal nil :dist dist :parent parent}))))
+
+(def small-graph {:a {:b 1 :c 4} :b {:c 1} :c {:d 1} :d {}})
+(test (:cost (a-star small-graph :a #{:d})) 3)
+(test (:path (a-star small-graph :a #{:d})) [:a :b :c :d])
+(test (:cost (a-star small-graph :a #{:z})) nil)
+(test (:dist (a-star small-graph :a)) {:a 0 :b 1 :c 2 :d 3})
+
+;; Part 2: a state is every robot's position, in a fixed order. A move sends all of
+;; them the same way, and a robot facing crystal stays put.
+
+(defn shelter-distances
+  "The distance from every tile to its nearest shelter (each area has one)."
+  [{:keys [locs ends]}]
+  (loop [dist (into {} (map (fn [s] [s 0]) ends)) frontier ends d 1]
+        (if (empty? frontier) dist
+          (let [nxt (into #{} (for [loc frontier n neighs
+                                    :let [p (v+ loc n)]
+                                    :when (and (locs p) (not (contains? dist p)))]
+                                p))]
+            (recur (into dist (map (fn [p] [p d]) nxt)) nxt (inc d))))))
+
+(defn broadcast [locs robots dir]
+  (mapv (fn [r] (let [p (v+ r dir)] (if (locs p) p r))) robots))
+
+;; Each move takes a robot at most one step closer, so the farthest robot's distance
+;; never overestimates what's left.
+
+(defn region-moves [{:keys [locs starts ends] :as region}]
+  (let [dist (shelter-distances region)]
+    (:cost (a-star (fn [robots] (for [d neighs] [(broadcast locs robots d) 1]))
+                   (vec (sort starts))
+                   (fn [robots] (every? ends robots))
+                   (fn [robots] (apply max (map dist robots)))))))
+
+(defn part-2 [data]
+  (apply * (map region-moves data)))
+
+(def ans-2 (part-2 data))
+(*println* "Answer 2:" ans-2)
