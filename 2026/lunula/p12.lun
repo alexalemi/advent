@@ -148,10 +148,10 @@ Room \"2\":
   (let [width (get-in data [room :width])
         half (quot width 2)]
     (case start
-          :n [0 half]
-          :e [half (dec width)]
-          :s [(dec width) half]
-          :w [half 0])))
+          :n [half 0]
+          :e [(dec width) half]
+          :s [half (dec width)]
+          :w [0 half])))
 
 ;; Let's check that we only enter at :n :s :w :e
 (test
@@ -237,7 +237,12 @@ Room \"2\":
 
 (get-in test-data ["T" :recursive [2 2]])
 
-(cost test-data "T" :w :e 9)
+(test (cost test-data "T" :w :e 9) 19472200)
+
+(def ans-1 (cost data "T" :w :e 9))
+(test ans-1)
+(*println* "Answer 1:" ans-1)
+
 
 
 
