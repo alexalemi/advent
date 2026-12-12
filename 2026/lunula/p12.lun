@@ -1,0 +1,241 @@
+;; # Advent of Code 2026 - Day 12
+
+(def data-string (*slurp* "../input/12.txt"))
+(def test-string "Room \"T\":
+
+92tt9
+2929t
+TTt2T
+ttt29
+99t9t
+
+##.##
+##..#
+..#..
+#...#
+##.##
+
+
+Room \"t\":
+
+t9tt9
+9t2tt
+t9t9t
+tt22t
+9tt29
+
+##.##
+##..#
+..#..
+#..##
+##.##
+
+
+Room \"9\":
+
+92229
+ttt9t
+t2ttt
+t9t29
+9tt9t
+
+##.##
+###.#
+..#..
+#.###
+##.##
+
+
+Room \"2\":
+
+92299
+222t2
+222t2
+9t222
+29229
+
+##.##
+#..##
+..#..
+##..#
+##.##") ;
+
+
+(defn enumerate [v] (map-indexed vector v))
+
+(defn grid [s]
+  (into {} 
+    (for [[y line] (enumerate (str/split-lines s))
+          [x chr] (enumerate line)]
+       [[x y] chr])))
+
+
+(defn parse [s]
+ (into {}
+  (for [[n r m]
+        (peg-match
+            `{:main (some (* :room :nore))
+              :nore (+ "\n" -1)
+              :room (group (* :header "\n" :recursive "\n" :mundane :nore))
+              :header (* "Room \"" (<- :w) "\":\n")
+              :recursive (<- (some (* (some :w) "\n")))
+              :mundane (<- (some (* (some (set "#.")) :nore)))}
+            s)]
+    [n {:recursive (grid r) 
+        :width (floor (sqrt (count (grid r))))
+        :mundane 
+        (reduce (fn [valid [loc t]] (if (= t ".") (conj valid loc) valid)) 
+                #{} (grid m))}])))
+
+;; The data structure here is a map from 
+;; `[name -> {:recursive [loc -> type] :mundane #{valid walls} :width}]`
+
+(def data (parse data-string)) ;
+(def test-data (parse test-string)) 
+
+
+
+;; We need to recursively expand each room down to the mundane, apparently 8 levels.
+;; And give the shortest distance to get from one end to the other.
+
+;; It seems like once we get down the mundane, each room has just four walls, north south east and west
+;; Seems like we could try to work the whole thing out as a recursive memoized function that gives
+;; the cost of going between edges. It should be symmetric, so we would just need to score each pair.
+;;  `(:n :e) (:n :s) (:n :w) (:e :s) (:e :w) (:s :w)`
+
+;; At the outermost level, we should solve this as a sort of straight forward depth first search problem.
+;; we could try to be a bit clever and say that :start is connected to all of the west walls, and :end is connected
+;; to all of the east walls.  Then to solve the intermediate puzzle we need to know the costs for all of the moves. 
+;; These themselves are recursive calls down to the mundane level.
+
+(import "std/heap" :as heap)
+
+;; A* from my old clojure code.
+
+(defn path-to
+  "Nodes from the start to goal, or nil if goal was never reached."
+  [parent goal]
+  (when (contains? parent goal)
+    (loop [n goal p []] (if (nil? n) (vec (reverse p)) (recur (parent n) (conj p n))))))
+
+(defn a-star
+  "{:cost :path :goal :dist :parent}; the first three are nil if no goal is reached.
+  nbrs: node -> {node cost} or [[node cost] ...], costs >= 0.
+  h: heuristic"
+  ([nbrs start] (a-star nbrs start (constantly false)))
+  ([nbrs start goal?] (a-star nbrs start goal? (constantly 0)))
+  ([nbrs start goal? h]
+   (loop [q (if-let [e (h start)] (heap/push [] e [0 start]) [])
+          dist {start 0} parent {start nil}]
+         (if-let [[_ [d x]] (heap/peek q)]
+           (cond
+             (> d (dist x)) (recur (heap/pop q) dist parent)
+             (goal? x) {:cost d :path (path-to parent x) :goal x :dist dist :parent parent}
+             :else
+             (let [[q dist parent]
+                   (reduce (fn [[q dist parent :as acc] [n c]]
+                             (let [g (+ d c)]
+                               (if (< g (get dist n ##Inf))
+                                 (if-let [e (h n)]
+                                   [(heap/push q (+ g e) [g n]) (assoc dist n g) (assoc parent n x)]
+                                   acc)
+                                 acc)))
+                           [(heap/pop q) dist parent] (nbrs x))]
+               (recur q dist parent)))
+           {:cost nil :path nil :goal nil :dist dist :parent parent}))))
+
+(defn start-loc [data room start]
+  (let [width (get-in data [room :width])
+        half (quot width 2)]
+    (case start
+          :n [0 half]
+          :e [half (dec width)]
+          :s [(dec width) half]
+          :w [half 0])))
+
+;; Let's check that we only enter at :n :s :w :e
+(test
+  (every? some?
+   (for [room (keys data)
+         dir [:n :s :e :w]]
+      ((get-in data [room :mundane]) (start-loc data room dir)))) true)
+
+(def neighbors
+  [[0 1] [0 -1] [1 0] [-1 0]])
+
+(defn v+ [a b] (mapv + a b))
+
+(defn mundane-neighbors [data room]
+  (let [valid (get-in data [room :mundane])]
+   (into {}
+    (for [node valid]
+      [node
+        (into {}
+          (for [dir neighbors
+                :let [new (v+ node dir)]
+                :when (valid new)]
+            [new 1]))]))))
+
+(defn -mundane-cost [data room edges]
+  (let [[start-name end-name] (sort edges)
+        start (start-loc data room start-name)
+        end (start-loc data room end-name)
+        nbrs (mundane-neighbors data room)]
+    (:cost (a-star nbrs start #{end})))) 
+
+
+(def mundane-cost (memoize -mundane-cost)) ;
+
+(test (mundane-cost test-data "T" #{:e :n}) 4)
+(test (mundane-cost test-data "T" #{:n :e}) 4)
+(test (mundane-cost test-data "T" #{:n :s}) 6)
+
+;; For the higher level grids, I think I need to talk about not just locations
+;; but which edge of the location we are on.
+;; And nbrs is a function that takes a node and lists the neighbors and costs in a dictionary.
+;; I could try to build that function.
+
+(def matching {:n :s :s :n :w :e :e :w})
+
+(def directions
+  {:n [0 -1]
+   :s [0 1]
+   :w [-1 0]
+   :e [1 0]})
+
+
+(def cost nil) ; forward declaration for notebook
+
+(defn neighbor-fn [data room level [dir loc]]
+  (merge
+   (into {}
+     (for [odir (keys directions)
+           :when (not= odir dir)]
+       [[odir loc] (cost data room dir odir (dec level))]))
+   (let [equiv (v+ (directions dir) loc)]
+     (when (get-in data [room :recursive equiv])
+       {[(matching dir) equiv] 1}))))  
+
+(defn -cost [data room start end level]
+  (if (= level 0)
+    ;; At the bottom level we just solve the mundane rooms
+    (mundane-cost data room #{start end})
+    ;; do the depth-first search
+    (let [start [start (start-loc data room start)]
+          end [end (start-loc data room end)]
+          goal? #{end}
+          nbrs (partial neighbor-fn data room level)]
+      (:cost (a-star nbrs start goal?)))))
+
+(def cost (memoize -cost)) ; 
+
+
+; (cost test-data "T" :w :e 1)
+
+
+(get-in test-data ["T" :recursive [2 2]])
+
+ 
+
+
+
