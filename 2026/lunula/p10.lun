@@ -77,9 +77,7 @@
 
 (import "std/heap" :as heap)
 
-;; A* ported from ../clojure/aoc.clj. Clojure's priority-map can lower a node's priority
-;; in place; std/heap can't, so a node is pushed again whenever a cheaper way to it is
-;; found, and an entry popped with more than the node's best cost is skipped.
+;; A* from my old clojure code.
 
 (defn path-to
   "Nodes from the start to goal, or nil if goal was never reached."
@@ -90,8 +88,7 @@
 (defn a-star
   "{:cost :path :goal :dist :parent}; the first three are nil if no goal is reached.
   nbrs: node -> {node cost} or [[node cost] ...], costs >= 0.
-  h: lower bound on the remaining cost, or nil to prune a dead end.
-  With no goal?, a Dijkstra flood of everything reachable."
+  h: heuristic"
   ([nbrs start] (a-star nbrs start (constantly false)))
   ([nbrs start goal?] (a-star nbrs start goal? (constantly 0)))
   ([nbrs start goal? h]
