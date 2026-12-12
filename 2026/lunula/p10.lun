@@ -117,8 +117,8 @@
 (test (:cost (a-star small-graph :a #{:z})) nil)
 (test (:dist (a-star small-graph :a)) {:a 0 :b 1 :c 2 :d 3})
 
-;; Part 2: a state is every robot's position, in a fixed order. A move sends all of
-;; them the same way, and a robot facing crystal stays put.
+;; ## Part 2
+;; Now moves broadcast to all of the robots.
 
 (defn shelter-distances
   "The distance from every tile to its nearest shelter (each area has one)."
