@@ -210,8 +210,10 @@ Room \"2\":
   (merge
    (into {}
      (for [odir (keys directions)
-           :when (not= odir dir)]
-       [[odir loc] (cost data room dir odir (dec level))]))
+           :when (not= odir dir)
+           :let [c (cost data (get-in data [room :recursive loc]) dir odir (dec level))]
+           :when c]
+       [[odir loc] c]))
    (let [equiv (v+ (directions dir) loc)]
      (when (get-in data [room :recursive equiv])
        {[(matching dir) equiv] 1}))))  
@@ -235,7 +237,7 @@ Room \"2\":
 
 (get-in test-data ["T" :recursive [2 2]])
 
- 
+(cost test-data "T" :w :e 9)
 
 
 
