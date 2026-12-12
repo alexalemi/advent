@@ -42,7 +42,7 @@
   [graph start]
   (loop [seen {start 0} frontier [start] d 1]
         (if (empty? frontier) seen
-          (let [next (into #{} (remove #(contains? seen %) (mapcat graph frontier)))]
+          (let [next (set (remove #(contains? seen %) (mapcat graph frontier)))]
             (recur (into seen (map (fn [n] [n d]) next)) next (inc d))))))
 
 (defn corner-distances
@@ -80,7 +80,7 @@
 (defn shift
   "The constant to add to the distances d to match all of the known values, if there is one."
   [d known]
-  (let [shifts (into #{} (for [[n v] known] (- v (d n))))]
+  (let [shifts (set (for [[n v] known] (- v (d n))))]
     (when (= 1 (count shifts)) (first shifts))))
 
 (defn locate

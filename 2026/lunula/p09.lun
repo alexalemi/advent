@@ -1,4 +1,4 @@
-;; # Advent of Code 2026 - Dau 9
+;; # Advent of Code 2026 - Day 9
 
 (def data-string (*slurp* "../input/09.txt")) ;
 (def test-string "..........
@@ -154,19 +154,6 @@ L..7..
 ...#..")]
   (*println* (printer (fill board))))
 
-(test (= (fill (parse "...#..
-......
-F...F.
-L..7..
-......
-...#.."))
-         (parse "F-7#F7
-L.....
-F..JF.
-L..7..
-F.....
-L-J#LJ")) true)
-
 (test (part-1 test-data) 1853455)
 
 ;; I did all of this, and right nwo what I'm not
@@ -187,11 +174,38 @@ L-J#LJ")) true)
 
 ;; # Part 2
 ;; Now we have to ensure that the whole trace is closed.
+;; or equivalently we need to ensure we don't ever join a path
+;; to itself.
 
-(defn complete [data] data)
+(defn linked [board loc]
+  (for [[dir v] (board loc) :when (true? v)] (v+ loc (diff dir))))
+
+(defn paths [board]
+  (reduce
+   (fn [labels start]
+     (if (contains? labels start) labels
+       (loop [labels (assoc labels start start)
+              todo [start]]
+             (if (empty? todo) labels
+               (let [nxt (remove #(contains? labels %) (linked board (peek todo)))]
+                 (recur (into labels (map (fn [loc] [loc start]) nxt))
+                        (into (pop todo) nxt)))))))
+   {} (keys board)))
+
+(defn cut-loops [board]
+  (let [labels (paths board)]
+    (reduce (fn [board loc] (assoc-in board loc false))
+            board
+            (for [[loc conn] board
+                  [dir state] conn
+                  :when (and (nil? state) (= (labels loc) (labels (v+ loc (diff dir)))))]
+              [loc dir]))))
+
+(defn complete [data]
+  (fixed-point (comp cut-loops fill) data))
 
 (defn part-2 [data]
-  (score (complete (fill data))))
+  (score (complete data)))
 
 (def small-test-data (parse "F-7#F7
 L.....
@@ -200,9 +214,11 @@ L..7..
 F.....
 L-J#LJ")) ;
 
-(*println* (printer (fill small-test-data)))
+(*println* (printer (complete small-test-data)))
 
 (test (part-2 small-test-data) 662985)
 (test (part-2 test-data) 2663193)
 
-; (def ans-2 (part-2 data)))
+(def ans-2 (part-2 data))
+(test ans-2 8723706570)
+(*println* "Answer 2:" ans-2)

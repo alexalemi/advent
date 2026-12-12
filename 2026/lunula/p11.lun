@@ -87,6 +87,6 @@ acc = acc + -359") ;
 (test (reduce reverse-step #{2026} (reverse test-data))
       (set test-inps))
 
-(def ans-2 (count (reduce reverse-step #{2026} (reverse data))))
+; (def ans-2 (count (reduce reverse-step #{2026} (reverse data))))
 
-(*println* "Answer 2:" ans-2)
+; (*println* "Answer 2:" ans-2)
