@@ -148,10 +148,10 @@ Room \"2\":
   (let [width (get-in data [room :width])
         half (quot width 2)]
     (case start
-          :n [0 half]
-          :e [half (dec width)]
-          :s [(dec width) half]
-          :w [half 0])))
+          :n [half 0]
+          :e [(dec width) half]
+          :s [half (dec width)]
+          :w [0 half])))
 
 ;; Let's check that we only enter at :n :s :w :e
 (test
@@ -165,30 +165,36 @@ Room \"2\":
 
 (defn v+ [a b] (mapv + a b))
 
-(defn mundane-neighbors [data room]
-  (let [valid (get-in data [room :mundane])]
-   (into {}
-    (for [node valid]
-      [node
-        (into {}
-          (for [dir neighbors
-                :let [new (v+ node dir)]
-                :when (valid new)]
-            [new 1]))]))))
+(def datasets 
+  {:test test-data
+   :real data})
 
-(defn -mundane-cost [data room edges]
-  (let [[start-name end-name] (sort edges)
-        start (start-loc data room start-name)
-        end (start-loc data room end-name)
-        nbrs (mundane-neighbors data room)]
-    (:cost (a-star nbrs start #{end})))) 
+(defn mundane-neighbors [which room]
+  (let [data (datasets which)]
+    (let [valid (get-in data [room :mundane])]
+     (into {}
+      (for [node valid]
+        [node
+          (into {}
+            (for [dir neighbors
+                  :let [new (v+ node dir)]
+                  :when (valid new)]
+              [new 1]))])))))
+
+(defn -mundane-cost [which room edges]
+  (let [data (datasets which)]
+    (let [[start-name end-name] (sort edges)
+          start (start-loc data room start-name)
+          end (start-loc data room end-name)
+          nbrs (mundane-neighbors which room)]
+      (:cost (a-star nbrs start #{end}))))) 
 
 
 (def mundane-cost (memoize -mundane-cost)) ;
 
-(test (mundane-cost test-data "T" #{:e :n}) 4)
-(test (mundane-cost test-data "T" #{:n :e}) 4)
-(test (mundane-cost test-data "T" #{:n :s}) 6)
+(test (mundane-cost :test "T" #{:e :n}) 4)
+(test (mundane-cost :test "T" #{:n :e}) 4)
+(test (mundane-cost :test "T" #{:n :s}) 6)
 
 ;; For the higher level grids, I think I need to talk about not just locations
 ;; but which edge of the location we are on.
@@ -206,26 +212,30 @@ Room \"2\":
 
 (def cost nil) ; forward declaration for notebook
 
-(defn neighbor-fn [data room level [dir loc]]
-  (merge
-   (into {}
-     (for [odir (keys directions)
-           :when (not= odir dir)]
-       [[odir loc] (cost data room dir odir (dec level))]))
-   (let [equiv (v+ (directions dir) loc)]
-     (when (get-in data [room :recursive equiv])
-       {[(matching dir) equiv] 1}))))  
+(defn neighbor-fn [which room level [dir loc]]
+  (let [data (datasets which)]
+    (merge
+     (into {}
+       (for [odir (keys directions)
+             :when (not= odir dir)
+             :let [c (cost which (get-in data [room :recursive loc]) dir odir (dec level))]
+             :when c]
+         [[odir loc] c]))
+     (let [equiv (v+ (directions dir) loc)]
+       (when (get-in data [room :recursive equiv])
+         {[(matching dir) equiv] 1})))))  
 
-(defn -cost [data room start end level]
-  (if (= level 0)
-    ;; At the bottom level we just solve the mundane rooms
-    (mundane-cost data room #{start end})
-    ;; do the depth-first search
-    (let [start [start (start-loc data room start)]
-          end [end (start-loc data room end)]
-          goal? #{end}
-          nbrs (partial neighbor-fn data room level)]
-      (:cost (a-star nbrs start goal?)))))
+(defn -cost [which room start end level]
+  (let [data (datasets which)]
+    (if (= level 0)
+      ;; At the bottom level we just solve the mundane rooms
+      (mundane-cost which room #{start end})
+      ;; do the depth-first search
+      (let [start [start (start-loc data room start)]
+            end [end (start-loc data room end)]
+            goal? #{end}
+            nbrs (partial neighbor-fn which room level)]
+        (:cost (a-star nbrs start goal?))))))
 
 (def cost (memoize -cost)) ; 
 
@@ -235,7 +245,13 @@ Room \"2\":
 
 (get-in test-data ["T" :recursive [2 2]])
 
- 
+(test (cost :test "T" :w :e 9) 19472200)
+
+(def ans-1 (cost :real "T" :w :e 9))
+(test ans-1 897762800925882)
+(*println* "Answer 1:" ans-1)
+
+;; Part 2 is just the button!
 
 
 
